@@ -104,15 +104,16 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // 早押しクイズの卓 (61.0〜)。中身 (答えと uid を含む) は Cloud Functions だけに限る。
-    match /quiz_tables/{tableId} {
-      allow read, write: if false;
-    }
-
-    // 卓を誰でも読める形に直したもの (uid を含まず、答えは結果が出てから)。書き込みは Cloud Functions (casino) だけ。
-    match /quiz_public/{tableId} {
+    // ビンゴ (62.0〜)。引いた数・次の抽選の時刻・番付。書き込みは Cloud Functions (casino・bingoAdmin) だけ。
+    // (早押しクイズの quiz_tables・quiz_public は 62.0 で廃止。ルールを置かないので誰も読み書きできない)
+    match /bingo_public/{docId} {
       allow read: if true;
       allow write: if false;
+    }
+
+    // ビンゴの人ごとのカード。Cloud Functions だけに限る。
+    match /bingo_cards/{uid} {
+      allow read, write: if false;
     }
 
     // 航海 (大海賊の航海日誌。2026/10/5〜12/21) のみんなで共有する分 (ジャックポット・最終秘宝・取り分の合計・直近の JP)。

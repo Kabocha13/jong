@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <script src="assets/js/no-zoom.js?v=61.11"></script>
+    <script src="assets/js/no-zoom.js?v=62.0"></script>
     <meta name="theme-color" content="#060d16">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -14,9 +14,9 @@
     <link rel="icon" type="image/png" href="assets/icon.png?v=2">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pirata+One&family=IM+Fell+English:ital@0;1&family=EB+Garamond:wght@400;500;600;700;800&family=Zen+Antique&family=Shippori+Mincho:wght@400;600;700;800&display=swap">
-    <link rel="stylesheet" href="assets/css/style.css?v=61.11">
-    <script src="assets/js/treasure-rain.js?v=61.11" defer></script>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pirata+One&family=IM+Fell+English:ital@0;1&family=EB+Garamond:wght@400;500;600;700;800&family=Zen+Antique&family=Shippori+Mincho:wght@400;600;700;800&family=Orbitron:wght@500;700;900&family=Dela+Gothic+One&display=swap">
+    <link rel="stylesheet" href="assets/css/style.css?v=62.0">
+    <script src="assets/js/treasure-rain.js?v=62.0" defer></script>
 </head>
 <body>
     <header class="hero hero-compact" data-scene="tavern">
@@ -39,7 +39,7 @@
             <a href="mypage.html" class="action-button">マイページでログイン</a>
         </section>
 
-        <nav class="casino-back hidden" data-view="blackjack slot gappori nariagari voyage underground wanted shop hl quiz" aria-label="ゲームの切り替え">
+        <nav class="casino-back hidden" data-view="blackjack slot gappori nariagari voyage underground wanted shop hl bingo" aria-label="ゲームの切り替え">
             <a href="#">ゲーム一覧へ</a>
         </nav>
 
@@ -63,19 +63,17 @@
                     </span>
                     <span class="game-tile-badge hidden"></span>
                 </a>
-                <!-- 早押しクイズ (61.0〜)。データベース工学の中間テスト対策。中身は game-quiz.js -->
-                <a class="game-tile" href="#quiz" data-game="quiz">
-                    <span class="game-tile-art is-quiz" aria-hidden="true">
-                        <span class="qz-tile-cup"><span class="qz-tile-steam"></span></span>
-                        <span class="qz-tile-buzzer">押</span>
-                        <span class="qz-tile-leaf"></span>
-                        <span class="qz-tile-leaf"></span>
+                <!-- ビンゴ (62.0〜12/25)。10×10・1〜300。中身は game-bingo.js -->
+                <a class="game-tile is-bingo-tile" href="#bingo" data-game="bingo">
+                    <span class="game-tile-art is-bingo" aria-hidden="true">
+                        <span class="bgt-grid"><i></i><i></i><i class="on"></i><i></i><i></i><i></i><i class="on"></i><i></i><i></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="star"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i class="on"></i><i></i><i class="on"></i><i></i><i class="on"></i><i></i><i></i></span>
+                        <span class="bgt-ball"><b>☠</b></span><span class="bgt-hat"></span>
                     </span>
                     <span class="game-tile-body">
-                        <span class="game-tile-name">早押しクイズ</span>
-                        <span class="game-tile-sub">Matcha Quiz · 中間テスト対策・雑学</span>
-                        <span class="game-tile-desc">データベース工学と雑学の4択を最大4人で早押し。1番乗りの正解 +10・2番目 +5・誤答 −15</span>
-                        <span class="game-tile-live" id="qz-tile-live"></span>
+                        <span class="game-tile-name">ビンゴ</span>
+                        <span class="game-tile-sub">Pirates&#39; Christmas Bingo · 10×10</span>
+                        <span class="game-tile-desc">聖夜の海から引き揚げる 150球。1〜300 の 96マスでラインを狙え</span>
+                        <span class="game-tile-live" id="bg-tile-live"></span>
                     </span>
                     <span class="game-tile-badge hidden"></span>
                 </a>
@@ -582,70 +580,107 @@
         </section>
 
 
-        <!-- 早押しクイズ (61.0〜)。問題・早押しの順番・採点・レートの増減はすべて Cloud Function (casino の qzJoin / qzReady / qzBuzz / qzAnswer など) が決め、
-             game-quiz.js が誰でも読める卓の写し (quiz_public/main) を読み直して描く。見た目は testsite.html (日本茶・和紙・青海波) を引き継ぐ -->
-        <section id="quiz-view" class="qz-room hidden" data-view="quiz" aria-label="早押しクイズ">
-            <div class="qz-leaves" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
-            <!-- 1画面に収めるため、見出しは1行。ルールと最近の1戦は「ルール」を押すと卓の上に重ねて出す -->
-            <header class="qz-head">
-                <p class="qz-eyebrow" id="qz-subject">データベース工学</p>
-                <h2 class="qz-title">早押しクイズ</h2>
-                <p class="qz-lead"><span id="qz-count">0</span>問・1戦 <span id="qz-match-size">5</span>問</p>
-                <!-- 小さなアイコンのボタン (61.6〜): ジャンルのスキップ・席を立つ・ルール -->
-                <div class="qz-icons">
-                    <button type="button" id="qz-skip-button" class="qz-icon-button qz-skip-button hidden" aria-label="ジャンルをスキップ" title="ジャンルをスキップ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6l8 6-8 6zM12 6l8 6-8 6z" fill="currentColor"/><rect x="20" y="6" width="2" height="12" rx="1" fill="currentColor"/></svg><span class="qz-icon-count" id="qz-skip-count"></span></button>
-                    <button type="button" id="qz-leave-button" class="qz-icon-button hidden" aria-label="席を立つ" title="席を立つ"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 16l-4-4 4-4"/><path d="M6 12h10"/></svg></button>
-                    <button type="button" class="qz-icon-button qz-info-button" id="qz-info-button" aria-controls="qz-info" aria-expanded="false" aria-label="ルール" title="ルール"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.5" r="0.6" fill="currentColor"/></svg></button>
-                </div>
+        <!-- ビンゴ (62.0〜12/25)。抽選・カード・番付はすべて Cloud Function (casino の bgStatus) が決め、game-bingo.js が描く -->
+        <section id="bingo-view" class="bg-room hidden" data-view="bingo" aria-label="ビンゴ">
+            <canvas class="bg-sky" id="bg-sky" aria-hidden="true"></canvas>
+            <div class="bg-aurora" aria-hidden="true"><span></span><span></span><span></span></div>
+            <!-- 帆に飾りの電球をつけた海賊船と、夜の海 (飾り) -->
+            <div class="bg-sea" aria-hidden="true">
+                <svg class="bg-ship" viewBox="0 0 200 140">
+                    <path class="bg-ship-sail" d="M98 12 L98 92 L52 92 Q70 52 98 12Z M104 22 L104 92 L150 92 Q134 56 104 22Z"/>
+                    <path class="bg-ship-mast" d="M100 4 L100 98"/>
+                    <path class="bg-ship-flag" d="M100 4 L122 9 L100 15Z"/>
+                    <path class="bg-ship-hull" d="M30 96 L172 96 L160 120 Q100 128 44 120 Z"/>
+                    <path class="bg-ship-tree" d="M150 96 L160 72 L170 96Z"/>
+                    <circle class="bg-ship-star" cx="160" cy="70" r="3"/>
+                    <g class="bg-ship-lights"><circle cx="58" cy="88" r="2"/><circle cx="68" cy="72" r="2"/><circle cx="80" cy="54" r="2"/><circle cx="92" cy="32" r="2"/><circle cx="110" cy="36" r="2"/><circle cx="122" cy="54" r="2"/><circle cx="134" cy="72" r="2"/><circle cx="144" cy="88" r="2"/></g>
+                </svg>
+                <span class="bg-wave"></span><span class="bg-wave"></span>
+            </div>
+            <ul class="bg-garland" aria-hidden="true"><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li></ul>
+
+            <header class="bg-hero">
+                <p class="bg-kicker"><span>☠ PIRATES&#39; CHRISTMAS</span><span>1 — 300</span><span>10 × 10</span></p>
+                <h2 class="bg-title" aria-label="BINGO"><span data-ch="B">B</span><span data-ch="I">I</span><span data-ch="N">N</span><span data-ch="G">G</span><span data-ch="O">O</span></h2>
+                <p class="bg-tagline">聖夜の海から、宝の球が引き揚げられる</p>
+                <p class="bg-sub" id="bg-sub">12/23 23:59 までに 150球</p>
             </header>
 
-            <div class="qz-table">
-                <!-- 卓の奥: 掛軸に問題を出す -->
-                <div class="qz-scroll" id="qz-scroll">
-                    <div class="qz-scroll-top">
-                        <p class="qz-progress" id="qz-progress">受付中</p>
-                        <p class="qz-lecture" id="qz-lecture"></p>
-                        <div class="qz-timer" id="qz-timer" aria-hidden="true"><span class="qz-timer-tea" id="qz-timer-tea"></span><strong id="qz-timer-num"></strong></div>
-                    </div>
-                    <div class="qz-steam" aria-hidden="true"></div>
-                    <h3 class="qz-question" id="qz-question" aria-live="polite">席に座って「参加する」を押すと1戦が始まります</h3>
-                    <ol class="qz-choices" id="qz-choices" aria-label="選択肢"></ol>
-                    <div class="qz-explain hidden" id="qz-explain"></div>
-                    <div class="qz-stamp hidden" id="qz-stamp" aria-hidden="true"></div>
+            <div class="bg-hud">
+                <div class="bg-gauge" aria-label="抽選の進み具合">
+                    <svg viewBox="0 0 120 120" aria-hidden="true">
+                        <defs><linearGradient id="bg-gauge-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d4213d"/><stop offset=".5" stop-color="#ffd76a"/><stop offset="1" stop-color="#1fae6a"/></linearGradient></defs>
+                        <circle cx="60" cy="60" r="52" class="bg-gauge-track"/>
+                        <circle cx="60" cy="60" r="52" class="bg-gauge-bar" id="bg-gauge-bar"/>
+                    </svg>
+                    <p class="bg-gauge-num"><strong id="bg-drawn">0</strong><small>/ <span id="bg-target">150</span> 球</small></p>
                 </div>
-
-                <p class="qz-status" id="qz-status" aria-live="polite"></p>
-
-                <!-- 卓の手前: 座布団の席 (最大4人)。中身は game-quiz.js -->
-                <ol class="qz-seats" id="qz-seats" aria-label="席 (最大4人)"></ol>
-            </div>
-
-            <div class="qz-controls">
-                <button type="button" id="qz-buzz" class="qz-buzz hidden" title="早押し (Space)"><span class="qz-buzz-face">早押し</span><small id="qz-buzz-prize"></small></button>
-                <div class="qz-lobby" id="qz-lobby">
-                    <button type="button" id="qz-sit-button" class="qz-primary">席に座る</button>
-                    <button type="button" id="qz-ready-button" class="qz-primary hidden">参加する</button>
-                    <button type="button" id="qz-unready-button" class="qz-secondary hidden">参加を取り消す</button>
+                <div class="bg-next">
+                    <p class="bg-label">NEXT DRAW</p>
+                    <p class="bg-clock" id="bg-clock">--:--:--</p>
+                    <p class="bg-next-at" id="bg-next-at"></p>
                 </div>
-                <p id="qz-message" class="hidden" aria-live="polite"></p>
-            </div>
-
-            <!-- 1戦の結果 (番付)。終わったときに出し、タップで閉じる -->
-            <div class="qz-ranking hidden" id="qz-ranking" role="dialog" aria-label="1戦の結果">
-                <div class="qz-ranking-card">
-                    <p class="qz-eyebrow">一戦の結果</p>
-                    <div class="qz-ranking-cup" aria-hidden="true"></div>
-                    <ol class="qz-ranking-list" id="qz-ranking-list"></ol>
-                    <button type="button" class="qz-secondary" id="qz-ranking-close">閉じる</button>
+                <div class="bg-latest">
+                    <p class="bg-label">LATEST</p>
+                    <div class="bg-ball is-big" id="bg-latest-ball"><span>—</span></div>
                 </div>
             </div>
 
-            <div class="qz-info hidden" id="qz-info" role="dialog" aria-label="ルールと最近の1戦">
-                <button type="button" class="qz-secondary qz-info-close" id="qz-info-close">閉じる</button>
-                <h3 class="qz-info-title">ルール</h3>
-                <ul class="qz-rules" id="qz-rules"></ul>
-                <h3 class="qz-info-title">最近の1戦</h3>
-                <ol class="qz-recent" id="qz-recent"></ol>
+            <dl class="bg-stats">
+                <div><dt>OPEN</dt><dd><strong id="bg-opened">4</strong><small>/100</small></dd></div>
+                <div class="is-reach"><dt>REACH</dt><dd><strong id="bg-reach">0</strong></dd></div>
+                <div class="is-bingo"><dt>BINGO</dt><dd><strong id="bg-lines">0</strong><small>/22</small></dd></div>
+                <div><dt>RANK</dt><dd><strong id="bg-rank">—</strong></dd></div>
+            </dl>
+
+            <div class="bg-card-wrap">
+                <div class="bg-card-frame">
+                    <div class="bg-card" id="bg-card" role="grid" aria-label="あなたのカード (10×10)"></div>
+                    <svg class="bg-lines" id="bg-laser" viewBox="0 0 10 10" preserveAspectRatio="none" aria-hidden="true"></svg>
+                    <div class="bg-card-scan" aria-hidden="true"></div>
+                </div>
+                <p class="bg-card-note" id="bg-card-note">カードを読み込んでいます…</p>
+            </div>
+
+            <div class="bg-rail-box">
+                <p class="bg-label">HISTORY <small id="bg-rail-count"></small></p>
+                <ol class="bg-rail" id="bg-rail" aria-label="引いた球 (新しい順)"></ol>
+            </div>
+
+            <div class="bg-panels">
+                <section class="bg-panel">
+                    <h3 class="bg-panel-title"><span>DRAW MAP</span>抽選マップ</h3>
+                    <p class="bg-panel-note">光った数は引いた球。枠つきはあなたのカードの数。</p>
+                    <div class="bg-map" id="bg-map" aria-label="1〜300 の抽選マップ"></div>
+                </section>
+                <section class="bg-panel">
+                    <h3 class="bg-panel-title"><span>RANKING</span>番付 <small id="bg-players"></small></h3>
+                    <ol class="bg-board" id="bg-board"></ol>
+                </section>
+                <section class="bg-panel">
+                    <h3 class="bg-panel-title"><span>RULES</span>ルール</h3>
+                    <ul class="bg-rules">
+                        <li>カードは 10×10。1〜300 から、あなただけの 96個が被りなしで並ぶ。真ん中の 2×2 はフリーで、はじめから開いている。</li>
+                        <li>球は 1〜300 から被りなしで、12/23 23:59 までに 150球。時刻が来ると自動で引かれる。</li>
+                        <li>次の抽選までの間隔は「締め切りまでの時間 ÷ 残りの球」。マスターが球を引くと、そのたびに計算し直される。</li>
+                        <li>縦・横・斜めの 22本のどれかがそろうとビンゴ。ビンゴしてもカードはそのまま (作り直さない) で、ラインを重ねていける。</li>
+                        <li>番付はビンゴの本数 → 早くビンゴした順 → リーチの本数 → 開いたマスの順。レートは動かない。</li>
+                        <li>12/25 まで公開。</li>
+                    </ul>
+                </section>
+            </div>
+
+            <p id="bg-message" class="hidden" aria-live="polite"></p>
+
+            <!-- 抽選の演出 (画面いっぱい)。タップで飛ばせる -->
+            <div class="bg-stage hidden" id="bg-stage" aria-live="assertive">
+                <canvas class="bg-fx" id="bg-fx" aria-hidden="true"></canvas>
+                <div class="bg-stage-rings" aria-hidden="true"><i></i><i></i><i></i></div>
+                <p class="bg-stage-count" id="bg-stage-count"></p>
+                <div class="bg-stage-ball" id="bg-stage-ball"><span id="bg-stage-num">000</span></div>
+                <p class="bg-stage-caption" id="bg-stage-caption"></p>
+                <p class="bg-stage-big" id="bg-stage-big" aria-hidden="true"></p>
+                <p class="bg-stage-skip">TAP TO SKIP</p>
             </div>
         </section>
 
@@ -781,20 +816,20 @@
 
     <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
-    <script src="assets/js/firebase-config.js?v=61.11"></script>
-    <script src="assets/js/common.js?v=61.11"></script>
-    <script src="assets/js/game-sound.js?v=61.11"></script>
-    <script src="assets/js/game-blackjack.js?v=61.11"></script>
-    <script src="assets/js/game-slot.js?v=61.11"></script>
-    <script src="assets/js/game-gappori.js?v=61.11"></script>
-    <script src="assets/js/game-nariagari.js?v=61.11"></script>
-    <script src="assets/js/voyage-story.js?v=61.11"></script>
-    <script src="assets/js/game-voyage.js?v=61.11"></script>
-    <script src="assets/js/game-underground.js?v=61.11"></script>
-    <script src="assets/js/game-wanted.js?v=61.11"></script>
-    <script src="assets/js/game-shop.js?v=61.11"></script>
-    <script src="assets/js/game-hl.js?v=61.11"></script>
-    <script src="assets/js/game-quiz.js?v=61.11"></script>
-    <script src="assets/js/game.js?v=61.11"></script>
+    <script src="assets/js/firebase-config.js?v=62.0"></script>
+    <script src="assets/js/common.js?v=62.0"></script>
+    <script src="assets/js/game-sound.js?v=62.0"></script>
+    <script src="assets/js/game-blackjack.js?v=62.0"></script>
+    <script src="assets/js/game-slot.js?v=62.0"></script>
+    <script src="assets/js/game-gappori.js?v=62.0"></script>
+    <script src="assets/js/game-nariagari.js?v=62.0"></script>
+    <script src="assets/js/voyage-story.js?v=62.0"></script>
+    <script src="assets/js/game-voyage.js?v=62.0"></script>
+    <script src="assets/js/game-underground.js?v=62.0"></script>
+    <script src="assets/js/game-wanted.js?v=62.0"></script>
+    <script src="assets/js/game-shop.js?v=62.0"></script>
+    <script src="assets/js/game-hl.js?v=62.0"></script>
+    <script src="assets/js/game-bingo.js?v=62.0"></script>
+    <script src="assets/js/game.js?v=62.0"></script>
 </body>
 </html>

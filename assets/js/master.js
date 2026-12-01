@@ -175,6 +175,7 @@ async function attemptMasterLogin(username, password, isAuto = false) {
         loadLoanSettings();
         loadUndergroundSettingsForm();
         loadGapporiJackpot();
+        loadBingoAdmin();
 
         if (!isAuto) {
              showMessage(AUTH_MESSAGE, `✅ ログイン成功! マスターモードを有効化しました。`, 'success');
@@ -1352,6 +1353,63 @@ if (UNDERGROUND_SETTINGS_FORM) {
             showMessage(UNDERGROUND_SETTINGS_MESSAGE, `❌ 保存エラー: ${error.message}`, 'error');
         } finally {
             submitButton.disabled = false;
+        }
+    });
+}
+
+// --- ビンゴ (62.0〜12/25) ---
+// 「1マス引く」は確認なしですぐ引く (Cloud Function bingoAdmin の draw)。自動の抽選の間隔はサーバーが計算し直す
+const BINGO_ADMIN_STATUS = document.getElementById('bingo-admin-status');
+const BINGO_ADMIN_DRAW = document.getElementById('bingo-admin-draw');
+
+async function callBingoAdmin(action) {
+    const token = await getFirebaseIdToken();
+    if (!token) throw new Error('Firebaseログインが必要です。');
+    const response = await fetch(`${getFunctionsBaseUrl()}/bingoAdmin`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ action })
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || result.status !== 'success') {
+        throw new Error(result.message || `Cloud Function Error ${response.status}`);
+    }
+    return result;
+}
+
+function renderBingoAdminStatus(bingo) {
+    const draws = bingo.draws || [];
+    const last = draws[draws.length - 1];
+    const masters = draws.filter(draw => draw.by === 'master').length;
+    const interval = bingo.intervalMs ? `${Math.round(bingo.intervalMs / 60000).toLocaleString('ja-JP')}分ごと` : '—';
+    const next = bingo.nextDrawAt ? new Date(bingo.nextDrawAt).toLocaleString('ja-JP') : '引き終えました';
+    BINGO_ADMIN_STATUS.textContent = `引いた球: ${draws.length} / ${bingo.target} (うちマスター ${masters}) / 最後: ${last ? `${last.n} (${new Date(last.at).toLocaleString('ja-JP')})` : 'まだ'} / 次の自動抽選: ${next} (いまの間隔 ${interval}) / 参加 ${bingo.players || 0}人`;
+    if (BINGO_ADMIN_DRAW) BINGO_ADMIN_DRAW.disabled = draws.length >= bingo.target || Boolean(bingo.closed);
+}
+
+async function loadBingoAdmin() {
+    if (!BINGO_ADMIN_STATUS) return;
+    try {
+        renderBingoAdminStatus((await callBingoAdmin('status')).bingo);
+    } catch (error) {
+        console.error(error);
+        BINGO_ADMIN_STATUS.textContent = `ビンゴを読み込めませんでした: ${error.message}`;
+    }
+}
+
+if (BINGO_ADMIN_DRAW) {
+    document.getElementById('bingo-admin-reload')?.addEventListener('click', loadBingoAdmin);
+    BINGO_ADMIN_DRAW.addEventListener('click', async () => {
+        const message = document.getElementById('bingo-admin-message');
+        BINGO_ADMIN_DRAW.disabled = true;
+        try {
+            const result = await callBingoAdmin('draw');
+            renderBingoAdminStatus(result.bingo);
+            showMessage(message, `🎱 ${result.drawn} を引きました (${result.bingo.draws.length}球目)。`, 'success');
+        } catch (error) {
+            console.error(error);
+            showMessage(message, `❌ ${error.message}`, 'error');
+            BINGO_ADMIN_DRAW.disabled = false;
         }
     });
 }
