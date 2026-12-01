@@ -5,7 +5,7 @@
 //   抽選は 1〜300 から被りなしで、12/23 23:59 (JST) までに合わせて 150個。
 //   次の抽選の時刻 = 最後の抽選 + (締め切り − 最後の抽選) ÷ 残りの個数。マスターが引いたときも最後の抽選になるので、
 //   そのたびに残りの間隔が計算し直される (マスターが引いたぶん、自動の間隔が広がる)。
-//   ラインは横10・縦10・斜め2 の 22本。
+//   ラインは横10・縦10・斜め2 の 22本。1本そろうごとにレート +1,000 (62.1〜。払うのは index.js)。
 
 export const BINGO_SIZE = 10;
 export const BINGO_MAX = 300;
@@ -16,6 +16,7 @@ export const BINGO_FREE = [44, 45, 54, 55];
 export const BINGO_DEADLINE = Date.parse('2026-12-23T23:59:00+09:00');   // 150個を引き終える時刻
 export const BINGO_CLOSE = Date.parse('2026-12-26T00:00:00+09:00');      // 12/25 いっぱいまで公開
 const BINGO_LEADERBOARD_LIMIT = 50;
+export const BINGO_LINE_REWARD = 1000;                                   // ライン1本ごとのレート (62.1〜)
 
 export class BingoError extends Error {
   constructor(status, message) {
@@ -150,6 +151,7 @@ export function publicBingo(state, nowMs = Date.now()) {
     deadline: new Date(BINGO_DEADLINE).toISOString(),
     closeAt: new Date(BINGO_CLOSE).toISOString(),
     target: BINGO_TARGET,
+    reward: BINGO_LINE_REWARD,
     max: BINGO_MAX,
     size: BINGO_SIZE,
     free: BINGO_FREE,

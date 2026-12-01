@@ -132,8 +132,10 @@ import {
 } from './blackjack-table.js';
 import {
   BINGO_CLOSE,
+  BINGO_LINE_REWARD,
   BingoError,
   advanceBingo,
+  bingoCardStats,
   bingoNextDrawMs,
   buildBingoLeaderboard,
   emptyBingoState,
@@ -3605,7 +3607,8 @@ async function gapporiTableAction(uid, username, mutate) {
 //   人ごとのカード (10×10。1〜300 から 96個) は bingo_cards/{uid} (Cloud Functions だけ) に置く。
 //   自動抽選は、画面を開いた人の読み込みと10分ごとの定期処理で、時刻が来ていれば引く (引いた時刻は予定の時刻)。
 //   マスターは管理画面から1つ引ける (bingoAdmin の draw)。そのたびに残りの間隔を計算し直す。
-//   レートは動かさない。
+//   ラインが1本そろうごとにレート +BINGO_LINE_REWARD (62.1〜)。カードの paidLines に払った本数を持ち、
+//   抽選のあとに「そろった本数 − 払った本数」をその人のトランザクションで払う (二重に払わない)。増減ログは source 'bingo'。
 // -----------------------------------------------------------------
 const BINGO_PUBLIC = 'bingo_public';
 const BINGO_CARDS = 'bingo_cards';
@@ -3617,20 +3620,29 @@ function bingoRef() {
 
 /**
  * ビンゴを1回動かす (トランザクション)。全員のカードを読み、mutate(state, cards, nowMs) のあと時刻の来た抽選を引き、
- * 何か変わっていれば番付を作り直して書く。cards は uid → { name, cells }
+ * 何か変わっていれば番付を作り直して書く。cards は uid → { name, cells, paidLines }。
+ * 球を引いたら、そろったラインのレートを払う
  */
 async function runBingo(mutate = () => false) {
-  return db.runTransaction(async transaction => {
+  let drew = 0;
+  const result = await db.runTransaction(async transaction => {
+    drew = 0;
     const nowMs = Date.now();
     const [stateDoc, cardDocs] = await Promise.all([
       transaction.get(bingoRef()),
       transaction.get(db.collection(BINGO_CARDS))
     ]);
     const state = stateDoc.exists ? stateDoc.data() : emptyBingoState(nowMs);
-    const cards = new Map(cardDocs.docs.map(doc => [doc.id, { name: String(doc.data().player || ''), cells: doc.data().cells || [] }]));
+    const cards = new Map(cardDocs.docs.map(doc => [doc.id, {
+      name: String(doc.data().player || ''),
+      cells: doc.data().cells || [],
+      paidLines: Number(doc.data().paidLines) || 0
+    }]));
     let changed = !stateDoc.exists;
     if (mutate(state, cards, nowMs, transaction)) changed = true;
+    const before = (state.draws || []).length;
     if (advanceBingo(state, nowMs, casinoRandom) > 0) changed = true;
+    drew = (state.draws || []).length - before;
     if (changed) {
       buildBingoLeaderboard(state, [...cards.values()]);
       state.seq = (state.seq || 0) + 1;
@@ -3639,6 +3651,62 @@ async function runBingo(mutate = () => false) {
     }
     return { state, cards, nowMs };
   });
+  if (drew > 0) await payBingoLines(result.state, result.cards);
+  return result;
+}
+
+/**
+ * そろったのにまだ払っていないラインのレートを払う。1人ずつのトランザクションでカードを読み直して払った本数を確かめる。
+ * 払った人がいればレート推移グラフを作り直す
+ */
+async function payBingoLines(state, cards) {
+  const drawn = new Set((state.draws || []).map(draw => draw.n));
+  const due = [...cards.entries()].filter(([, card]) => bingoCardStats(card.cells, drawn).lines > (card.paidLines || 0));
+  let paid = 0;
+  for (const [uid, card] of due) {
+    try {
+      const amount = await db.runTransaction(async transaction => {
+        const cardRef = db.collection(BINGO_CARDS).doc(uid);
+        const cardDoc = await transaction.get(cardRef);
+        if (!cardDoc.exists) return 0;
+        const data = cardDoc.data();
+        const lines = bingoCardStats(data.cells || [], drawn).lines;
+        const already = Number(data.paidLines) || 0;
+        if (lines <= already) return 0;
+        const playerSnapshot = await transaction.get(playerQuery(data.player || card.name));
+        const reward = (lines - already) * BINGO_LINE_REWARD;
+        const at = new Date().toISOString();
+        if (!playerSnapshot.empty) {
+          const playerDoc = playerSnapshot.docs[0];
+          const beforeScore = normalizeRate(playerDoc.data().score);
+          const afterScore = beforeScore + reward;
+          transaction.update(playerDoc.ref, { score: afterScore });
+          const historyId = rateHistoryDocId(data.player, at);
+          transaction.set(db.collection('point_history').doc(historyId), {
+            id: historyId,
+            player: data.player,
+            beforeScore,
+            afterScore,
+            delta: reward,
+            source: 'bingo',
+            reason: `ビンゴ ${lines - already}ライン (合計 ${lines}ライン)`,
+            actor: 'bingo',
+            createdAt: at
+          });
+        }
+        transaction.update(cardRef, { paidLines: lines, paidAt: at });
+        card.paidLines = lines;
+        return playerSnapshot.empty ? 0 : reward;
+      });
+      paid += amount;
+    } catch (error) {
+      console.error(`ビンゴのレートを ${card.name} へ払えませんでした:`, error);
+    }
+  }
+  if (paid > 0) {
+    console.log('bingo paid:', JSON.stringify({ players: due.length, paid }));
+    await rebuildRateChartQuietly('bingo');
+  }
 }
 
 /** 誰でも読める形。時刻の来た抽選があれば引いてから返す */
@@ -3659,7 +3727,7 @@ async function advanceBingoIfDue() {
   await readPublicBingo();
 }
 
-/** 画面から。本人のカードが無ければ作る (1人1枚。作り直さない) */
+/** 画面から。本人のカードが無ければ作る (1人1枚。作り直さない)。払い漏れのラインがあれば払う */
 async function bingoStatus(uid, username) {
   const nowMs = Date.now();
   const [stateDoc, cardDoc] = await Promise.all([bingoRef().get(), db.collection(BINGO_CARDS).doc(uid).get()]);
@@ -3668,25 +3736,35 @@ async function bingoStatus(uid, username) {
     return next !== null && nowMs >= next;
   })();
   const closed = nowMs >= BINGO_CLOSE;
+  const view = (state, card) => ({
+    me: username,
+    reward: BINGO_LINE_REWARD,
+    bingo: publicBingo(state, Date.now()),
+    card: card ? { cells: card.cells, createdAt: card.createdAt || null, paidLines: Number(card.paidLines) || 0 } : null
+  });
   if (cardDoc.exists && (!due || closed)) {
-    return { me: username, bingo: publicBingo(stateDoc.exists ? stateDoc.data() : emptyBingoState(nowMs), nowMs), card: { cells: cardDoc.data().cells, createdAt: cardDoc.data().createdAt } };
+    const state = stateDoc.exists ? stateDoc.data() : emptyBingoState(nowMs);
+    const card = { ...cardDoc.data() };
+    const drawn = new Set((state.draws || []).map(draw => draw.n));
+    if (bingoCardStats(card.cells || [], drawn).lines > (Number(card.paidLines) || 0)) {
+      const cards = new Map([[uid, { name: username, cells: card.cells, paidLines: Number(card.paidLines) || 0 }]]);
+      await payBingoLines(state, cards);
+      card.paidLines = cards.get(uid).paidLines;
+    }
+    return view(state, card);
   }
-  if (closed && !cardDoc.exists) {
-    return { me: username, bingo: publicBingo(stateDoc.exists ? stateDoc.data() : emptyBingoState(nowMs), nowMs), card: null };
-  }
+  if (closed && !cardDoc.exists) return view(stateDoc.exists ? stateDoc.data() : emptyBingoState(nowMs), null);
   let created = null;
   const { state, cards } = await runBingo((draft, cardsMap, now, transaction) => {
     if (cardsMap.has(uid)) return false;
-    created = { player: username, cells: newBingoCard(casinoRandom), createdAt: new Date(now).toISOString() };
+    created = { player: username, cells: newBingoCard(casinoRandom), createdAt: new Date(now).toISOString(), paidLines: 0 };
     transaction.set(db.collection(BINGO_CARDS).doc(uid), created);
-    cardsMap.set(uid, { name: username, cells: created.cells });
+    cardsMap.set(uid, { name: username, cells: created.cells, paidLines: 0 });
     return true;
   });
   const mine = cards.get(uid);
   return {
-    me: username,
-    bingo: publicBingo(state, Date.now()),
-    card: mine ? { cells: mine.cells, createdAt: created?.createdAt || cardDoc.data()?.createdAt || null } : null,
+    ...view(state, mine ? { ...mine, createdAt: created?.createdAt || cardDoc.data()?.createdAt } : null),
     created: Boolean(created)
   };
 }
