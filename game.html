@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <script src="assets/js/no-zoom.js?v=62.1"></script>
+    <script src="assets/js/no-zoom.js?v=62.2"></script>
     <meta name="theme-color" content="#060d16">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -14,9 +14,9 @@
     <link rel="icon" type="image/png" href="assets/icon.png?v=2">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pirata+One&family=IM+Fell+English:ital@0;1&family=EB+Garamond:wght@400;500;600;700;800&family=Zen+Antique&family=Shippori+Mincho:wght@400;600;700;800&family=Orbitron:wght@500;700;900&family=Dela+Gothic+One&display=swap">
-    <link rel="stylesheet" href="assets/css/style.css?v=62.1">
-    <script src="assets/js/treasure-rain.js?v=62.1" defer></script>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pirata+One&family=IM+Fell+English:ital@0;1&family=EB+Garamond:wght@400;500;600;700;800&family=Zen+Antique&family=Shippori+Mincho:wght@400;600;700;800&display=swap">
+    <link rel="stylesheet" href="assets/css/style.css?v=62.2">
+    <script src="assets/js/treasure-rain.js?v=62.2" defer></script>
 </head>
 <body>
     <header class="hero hero-compact" data-scene="tavern">
@@ -72,7 +72,7 @@
                     <span class="game-tile-body">
                         <span class="game-tile-name">ビンゴ</span>
                         <span class="game-tile-sub">Pirates&#39; Christmas Bingo · 10×10</span>
-                        <span class="game-tile-desc">聖夜の海から引き揚げる 150球。1ラインそろうごとにレート +1,000</span>
+                        <span class="game-tile-desc">聖夜の海から引き揚げる 150球 (抽選は 9:00〜24:00)。1ラインそろうごとにレート +1,000</span>
                         <span class="game-tile-live" id="bg-tile-live"></span>
                     </span>
                     <span class="game-tile-badge hidden"></span>
@@ -582,6 +582,8 @@
 
         <!-- ビンゴ (62.0〜12/25)。抽選・カード・番付はすべて Cloud Function (casino の bgStatus) が決め、game-bingo.js が描く -->
         <section id="bingo-view" class="bg-room hidden" data-view="bingo" aria-label="ビンゴ">
+            <!-- 甲板: 夜の海・見出し・抽選の計器 -->
+            <div class="bg-deck">
             <canvas class="bg-sky" id="bg-sky" aria-hidden="true"></canvas>
             <div class="bg-aurora" aria-hidden="true"><span></span><span></span><span></span></div>
             <!-- 帆に飾りの電球をつけた海賊船と、夜の海 (飾り) -->
@@ -600,69 +602,72 @@
             <ul class="bg-garland" aria-hidden="true"><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li></ul>
 
             <header class="bg-hero">
-                <p class="bg-kicker"><span>☠ PIRATES&#39; CHRISTMAS</span><span>1 — 300</span><span>10 × 10</span></p>
+                <p class="bg-kicker"><span>☠ Pirates&#39; Christmas</span><span>1 — 300</span><span>10 × 10</span></p>
                 <h2 class="bg-title" aria-label="BINGO"><span data-ch="B">B</span><span data-ch="I">I</span><span data-ch="N">N</span><span data-ch="G">G</span><span data-ch="O">O</span></h2>
                 <p class="bg-tagline">聖夜の海から、宝の球が引き揚げられる</p>
-                <p class="bg-sub" id="bg-sub">12/23 23:59 までに 150球</p>
+                <p class="bg-sub" id="bg-sub">12/23 23:59 までに 150球 · 抽選は 9:00〜24:00</p>
             </header>
 
             <div class="bg-hud">
                 <div class="bg-gauge" aria-label="抽選の進み具合">
                     <svg viewBox="0 0 120 120" aria-hidden="true">
-                        <defs><linearGradient id="bg-gauge-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d4213d"/><stop offset=".5" stop-color="#ffd76a"/><stop offset="1" stop-color="#1fae6a"/></linearGradient></defs>
+                        <defs><linearGradient id="bg-gauge-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#bf3b31"/><stop offset=".5" stop-color="#ecc264"/><stop offset="1" stop-color="#ffb648"/></linearGradient></defs>
                         <circle cx="60" cy="60" r="52" class="bg-gauge-track"/>
                         <circle cx="60" cy="60" r="52" class="bg-gauge-bar" id="bg-gauge-bar"/>
                     </svg>
                     <p class="bg-gauge-num"><strong id="bg-drawn">0</strong><small>/ <span id="bg-target">150</span> 球</small></p>
                 </div>
                 <div class="bg-next">
-                    <p class="bg-label">NEXT DRAW</p>
+                    <p class="bg-label">次の抽選まで</p>
                     <p class="bg-clock" id="bg-clock">--:--:--</p>
                     <p class="bg-next-at" id="bg-next-at"></p>
                 </div>
                 <div class="bg-latest">
-                    <p class="bg-label">LATEST</p>
+                    <p class="bg-label">最新の球</p>
                     <div class="bg-ball is-big" id="bg-latest-ball"><span>—</span></div>
                 </div>
             </div>
+            </div>
 
-            <dl class="bg-stats">
-                <div><dt>OPEN</dt><dd><strong id="bg-opened">4</strong><small>/100</small></dd></div>
-                <div class="is-reach"><dt>REACH</dt><dd><strong id="bg-reach">0</strong></dd></div>
-                <div class="is-bingo"><dt>BINGO</dt><dd><strong id="bg-lines">0</strong><small>/22</small></dd><dd class="bg-earned" id="bg-stats-earned"></dd></div>
-                <div><dt>RANK</dt><dd><strong id="bg-rank">—</strong></dd></div>
-            </dl>
+            <div class="info-box bg-stats-box">
+                <h3 class="icon-title">あなたのカード</h3>
+                <dl class="casino-stats bg-stats">
+                    <div><dt>開いたマス</dt><dd><strong id="bg-opened">4</strong><small>/100</small></dd></div>
+                    <div class="is-reach"><dt>リーチ</dt><dd><strong id="bg-reach">0</strong><small>本</small></dd></div>
+                    <div class="is-bingo"><dt>ビンゴ</dt><dd><strong id="bg-lines">0</strong><small>/22</small></dd><dd class="bg-earned" id="bg-stats-earned"></dd></div>
+                    <div><dt>順位</dt><dd><strong id="bg-rank">—</strong></dd></div>
+                </dl>
+            </div>
 
             <div class="bg-card-wrap">
                 <div class="bg-card-frame">
                     <div class="bg-card" id="bg-card" role="grid" aria-label="あなたのカード (10×10)"></div>
                     <svg class="bg-lines" id="bg-laser" viewBox="0 0 10 10" preserveAspectRatio="none" aria-hidden="true"></svg>
-                    <div class="bg-card-scan" aria-hidden="true"></div>
                 </div>
                 <p class="bg-card-note" id="bg-card-note">カードを読み込んでいます…</p>
             </div>
 
-            <div class="bg-rail-box">
-                <p class="bg-label">HISTORY <small id="bg-rail-count"></small></p>
+            <div class="info-box bg-rail-box">
+                <h3 class="icon-title">引いた球 <small id="bg-rail-count"></small></h3>
                 <ol class="bg-rail" id="bg-rail" aria-label="引いた球 (新しい順)"></ol>
             </div>
 
             <div class="bg-panels">
-                <section class="bg-panel">
-                    <h3 class="bg-panel-title"><span>DRAW MAP</span>抽選マップ</h3>
-                    <p class="bg-panel-note">光った数は引いた球。枠つきはあなたのカードの数。</p>
+                <section class="info-box bg-panel">
+                    <h3 class="icon-title">抽選マップ</h3>
+                    <p class="bg-panel-note">色のついた数は引いた球。枠つきはあなたのカードの数 (当たると金貨)。</p>
                     <div class="bg-map" id="bg-map" aria-label="1〜300 の抽選マップ"></div>
                 </section>
-                <section class="bg-panel">
-                    <h3 class="bg-panel-title"><span>RANKING</span>番付 <small id="bg-players"></small></h3>
+                <section class="info-box bg-panel">
+                    <h3 class="icon-title">番付 <small id="bg-players"></small></h3>
                     <ol class="bg-board" id="bg-board"></ol>
                 </section>
-                <section class="bg-panel">
-                    <h3 class="bg-panel-title"><span>RULES</span>ルール</h3>
-                    <ul class="bg-rules">
+                <section class="info-box bg-panel">
+                    <h3 class="icon-title">ルール</h3>
+                    <ul class="casino-rules bg-rules">
                         <li>カードは 10×10。1〜300 から、あなただけの 96個が被りなしで並ぶ。真ん中の 2×2 はフリーで、はじめから開いている。</li>
-                        <li>球は 1〜300 から被りなしで、12/23 23:59 までに 150球。時刻が来ると自動で引かれる。</li>
-                        <li>次の抽選までの間隔は「締め切りまでの時間 ÷ 残りの球」。マスターが球を引くと、そのたびに計算し直される。</li>
+                        <li>球は 1〜300 から被りなしで、12/23 23:59 までに 150球。時刻が来ると自動で引かれる。自動の抽選は毎日 9:00〜24:00 のあいだだけ (夜中は引かない)。</li>
+                        <li>次の抽選までの間隔は「締め切りまでの抽選時間 (9:00〜24:00 の分だけ) ÷ 残りの球」。マスターが球を引くと、そのたびに計算し直される。</li>
                         <li>縦・横・斜めの 22本のどれかがそろうとビンゴ。ビンゴしてもカードはそのまま (作り直さない) で、ラインを重ねていける。</li>
                         <li>ラインが1本そろうごとにレート +1,000 (同時に2本なら +2,000)。</li>
                         <li>番付はビンゴの本数 → 早くビンゴした順 → リーチの本数 → 開いたマスの順。</li>
@@ -819,20 +824,20 @@
 
     <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
-    <script src="assets/js/firebase-config.js?v=62.1"></script>
-    <script src="assets/js/common.js?v=62.1"></script>
-    <script src="assets/js/game-sound.js?v=62.1"></script>
-    <script src="assets/js/game-blackjack.js?v=62.1"></script>
-    <script src="assets/js/game-slot.js?v=62.1"></script>
-    <script src="assets/js/game-gappori.js?v=62.1"></script>
-    <script src="assets/js/game-nariagari.js?v=62.1"></script>
-    <script src="assets/js/voyage-story.js?v=62.1"></script>
-    <script src="assets/js/game-voyage.js?v=62.1"></script>
-    <script src="assets/js/game-underground.js?v=62.1"></script>
-    <script src="assets/js/game-wanted.js?v=62.1"></script>
-    <script src="assets/js/game-shop.js?v=62.1"></script>
-    <script src="assets/js/game-hl.js?v=62.1"></script>
-    <script src="assets/js/game-bingo.js?v=62.1"></script>
-    <script src="assets/js/game.js?v=62.1"></script>
+    <script src="assets/js/firebase-config.js?v=62.2"></script>
+    <script src="assets/js/common.js?v=62.2"></script>
+    <script src="assets/js/game-sound.js?v=62.2"></script>
+    <script src="assets/js/game-blackjack.js?v=62.2"></script>
+    <script src="assets/js/game-slot.js?v=62.2"></script>
+    <script src="assets/js/game-gappori.js?v=62.2"></script>
+    <script src="assets/js/game-nariagari.js?v=62.2"></script>
+    <script src="assets/js/voyage-story.js?v=62.2"></script>
+    <script src="assets/js/game-voyage.js?v=62.2"></script>
+    <script src="assets/js/game-underground.js?v=62.2"></script>
+    <script src="assets/js/game-wanted.js?v=62.2"></script>
+    <script src="assets/js/game-shop.js?v=62.2"></script>
+    <script src="assets/js/game-hl.js?v=62.2"></script>
+    <script src="assets/js/game-bingo.js?v=62.2"></script>
+    <script src="assets/js/game.js?v=62.2"></script>
 </body>
 </html>

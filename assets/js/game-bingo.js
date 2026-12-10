@@ -70,7 +70,7 @@ function bingoNow() {
 }
 
 // 球の色はクリスマスの4色 (赤・緑・金・氷の青) を数ごとに少しずらす
-const BINGO_HUES = [354, 140, 44, 196];
+const BINGO_HUES = [4, 150, 40, 187];
 function bingoHue(n) {
     return BINGO_HUES[n % 4] + ((n * 7) % 17) - 8;
 }
@@ -296,7 +296,7 @@ function renderBingo() {
     bar.style.strokeDashoffset = `${length * (1 - bingo.shown / data.target)}`;
     el('bg-sub').textContent = draws.length >= data.target
         ? `${data.target}球すべて引き終えました · 12/25 まで公開`
-        : `12/23 23:59 までに ${data.target}球 · いまの間隔 ${formatBingoInterval(data.intervalMs)} · 1ライン +${bingo.reward.toLocaleString('ja-JP')}`;
+        : `12/23 23:59 までに ${data.target}球 · 抽選は 9:00〜24:00 · いまの間隔 ${formatBingoInterval(data.intervalMs)} · 1ライン +${bingo.reward.toLocaleString('ja-JP')}`;
     const latest = shownDraws[shownDraws.length - 1];
     setBingoBall(el('bg-latest-ball'), latest);
     renderBingoClock();
@@ -373,7 +373,10 @@ function renderBingoClock() {
     const ss = s % 60;
     clock.textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
     clock.classList.toggle('is-soon', left < 60000);
-    el('bg-next-at').textContent = left === 0 ? '抽選中…' : `${formatBingoTime(bingo.data.nextDrawAt)} ごろ`;
+    // 自動の抽選は 9:00〜24:00 (日本時間)。夜中は朝の最初の抽選まで待つ
+    const jstHour = new Date(bingoNow() + 9 * 3600000).getUTCHours();
+    const asleep = left > 0 && jstHour < (bingo.data.activeHours?.[0] ?? 9);
+    el('bg-next-at').textContent = left === 0 ? '抽選中…' : `${asleep ? '夜のあいだはお休み · ' : ''}${formatBingoTime(bingo.data.nextDrawAt)} ごろ`;
     // 残り10秒から、画面いっぱいの秒読みと揺れる船
     const tense = left > 0 && left <= 10500 && !bingo.playing;
     room.classList.toggle('is-tense', tense);
@@ -922,7 +925,7 @@ function scheduleBingoSleigh(wait) {
 }
 
 function launchBingoSleigh() {
-    const room = el('bingo-view');
+    const room = document.querySelector('#bingo-view .bg-deck') || el('bingo-view');
     const sleigh = document.createElement('div');
     sleigh.className = 'bg-sleigh';
     sleigh.setAttribute('aria-hidden', 'true');
@@ -1095,7 +1098,7 @@ function startBingoFx(mode, hue) {
         last = now;
         ctx.globalCompositeOperation = 'source-over';
         if (fx.mode === 'confetti' || fx.mode === 'fade-c') ctx.clearRect(0, 0, w, h);
-        else { ctx.fillStyle = 'rgba(4,2,20,0.28)'; ctx.fillRect(0, 0, w, h); }
+        else { ctx.fillStyle = 'rgba(6,13,17,0.28)'; ctx.fillRect(0, 0, w, h); }
         ctx.globalCompositeOperation = 'lighter';
         const born = [];
         fx.parts = fx.parts.filter(p => {

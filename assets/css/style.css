@@ -7933,111 +7933,105 @@ body.vg-story-open { overflow: hidden; }
 
 /* =================================================================
    ビンゴ (62.0〜12/25。#bingo。中身は game-bingo.js)
-   聖夜の宇宙: オーロラと星と雪の夜空、ネオンのガラスのマス、球が降るときのワープと衝撃波、ビンゴのレーザー。
+   62.2 でサイトの世界 (夜の海・ランタン・羊皮紙・船材・真鍮・ラム赤) に合わせて作り直した。
+   上の「甲板」だけが夜の海で、成績・履歴・抽選マップ・番付・ルールはふつうの羊皮紙 (.info-box)、
+   カードは船材に真鍮の枠 (.wd-table と同じ作り)。閉じたマスは羊皮紙の札、開いたマスはダブロン金貨。
    早押しクイズ (61.0〜61.11) の .qz-* は 62.0 で廃止
    ================================================================= */
-.bg-room, .bg-stage, .bg-banner {
-    --bg-ink: #f3f0ff;
-    --bg-muted: rgba(225, 220, 255, 0.62);
-    --bg-glass: rgba(255, 255, 255, 0.06);
-    --bg-line: rgba(255, 255, 255, 0.14);
-    --bg-pink: #ff4b5c;
-    --bg-violet: #1fae6a;
-    --bg-blue: #2b86c5;
-    --bg-gold: #ffd76a;
-    --bg-red: #ff4d6d;
-    --bg-display: "Orbitron", "Dela Gothic One", system-ui, sans-serif;
-    --bg-heavy: "Dela Gothic One", "Hiragino Sans", sans-serif;
+.bg-room, .bg-stage, .bg-banner, .bg-toast, .bg-countdown {
+    --bg-ink: var(--brass-pale);
+    --bg-muted: rgba(246, 227, 178, 0.66);
+    --bg-line: rgba(var(--brass-rgb), 0.45);
+    --bg-gold: var(--brass-light);
+    --bg-red: var(--rum-light);
+    --bg-display: var(--font-display);
+    --bg-heavy: var(--font-title);
 }
-.bg-room {
+.bg-room { position: relative; margin: 0; }
+
+/* 甲板: 夜の海と見出しと抽選の計器 */
+.bg-deck {
     position: relative;
     isolation: isolate;
     overflow: hidden;
-    margin: 0 0 16px;
-    padding: 22px 16px 24px;
+    margin-bottom: clamp(14px, 2.4vw, 24px);
+    padding: clamp(18px, 3vw, 26px) clamp(13px, 2.4vw, 22px) clamp(14px, 2.4vw, 20px);
     color: var(--bg-ink);
-    font-family: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", sans-serif;
     background:
-        radial-gradient(120% 70% at 50% -10%, #12324a 0%, transparent 60%),
-        radial-gradient(90% 60% at 0% 100%, #3a0d14 0%, transparent 60%),
-        linear-gradient(180deg, #06121f 0%, #050b18 55%, #02060f 100%);
-    border-radius: 26px;
-    box-shadow: 0 30px 80px rgba(20, 0, 60, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+        radial-gradient(90% 60% at 50% 0%, rgba(255, 182, 72, 0.14), transparent 70%),
+        linear-gradient(180deg, var(--night-deep) 0%, var(--night) 34%, var(--water) 78%, var(--water-mid) 100%);
+    border: 1px solid var(--bg-line);
+    border-top: 2px solid var(--brass);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-panel), inset 0 1px 0 rgba(255, 238, 196, 0.25);
 }
-.bg-room > * { position: relative; z-index: 1; }
-.bg-room .bg-sky { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; pointer-events: none; }
-.bg-aurora { position: absolute !important; inset: -20% -10% auto; z-index: 0 !important; height: 70%; pointer-events: none; filter: blur(40px); opacity: 0.38; }
-.bg-aurora span {
-    position: absolute;
-    width: 60%;
-    height: 60%;
-    border-radius: 50%;
-    mix-blend-mode: screen;
-    animation: bg-aurora 16s ease-in-out infinite alternate;
-}
-.bg-aurora span:nth-child(1) { left: -5%; top: 10%; background: #d4213d; }
-.bg-aurora span:nth-child(2) { left: 30%; top: 0; background: #1fae6a; animation-delay: -5s; animation-duration: 19s; }
-.bg-aurora span:nth-child(3) { left: 55%; top: 20%; background: #e8b84a; animation-delay: -9s; animation-duration: 23s; opacity: 0.6; }
+.bg-deck > * { position: relative; z-index: 1; }
+.bg-deck .bg-sky { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; pointer-events: none; }
+/* ランタンの灯りのにじみ */
+.bg-aurora { position: absolute !important; inset: -10% -10% auto; z-index: 0 !important; height: 60%; pointer-events: none; filter: blur(46px); opacity: 0.2; }
+.bg-aurora span { position: absolute; width: 46%; height: 60%; border-radius: 50%; background: var(--lantern); animation: bg-aurora 16s ease-in-out infinite alternate; }
+.bg-aurora span:nth-child(1) { left: -6%; top: 10%; }
+.bg-aurora span:nth-child(2) { left: 30%; top: 0; background: var(--brass-light); animation-delay: -5s; animation-duration: 19s; }
+.bg-aurora span:nth-child(3) { left: 62%; top: 16%; background: var(--rum-light); animation-delay: -9s; animation-duration: 23s; opacity: 0.7; }
 @keyframes bg-aurora {
-    0% { transform: translate(0, 0) scale(1) rotate(0deg); }
-    50% { transform: translate(12%, 8%) scale(1.25) rotate(25deg); }
-    100% { transform: translate(-10%, 4%) scale(0.9) rotate(-15deg); }
+    0% { transform: translate(0, 0) scale(1); }
+    50% { transform: translate(10%, 8%) scale(1.2); }
+    100% { transform: translate(-8%, 4%) scale(0.9); }
 }
 
-/* ゲーム一覧のタイル */
-.game-tile-art.is-bingo {
-    position: relative;
-    display: grid;
-    place-items: center;
-    background: radial-gradient(circle at 30% 20%, #4b1f8a, #0b0525 70%);
-    overflow: hidden;
-}
-.bgt-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; width: 72%; aspect-ratio: 1; transform: perspective(300px) rotateX(18deg) rotateZ(-6deg); }
-.bgt-grid i { border-radius: 3px; background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
-.bgt-grid i.on { background: linear-gradient(135deg, #ff3cac, #2b86c5); box-shadow: 0 0 8px #ff3cac; animation: bgt-blink 2.4s ease-in-out infinite; }
+/* ゲーム一覧のタイル: 木の盤に羊皮紙の札と金貨 */
+.game-tile-art.is-bingo { position: relative; display: grid; place-items: center; overflow: hidden; }
+.bgt-grid { display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(5, 1fr); gap: 3px; box-sizing: border-box; width: clamp(80px, 21vw, 118px); height: clamp(80px, 21vw, 118px); padding: 4px; background: linear-gradient(180deg, var(--timber), var(--pitch-light)); border: 1px solid var(--brass); border-radius: var(--radius-sm); transform: rotate(-5deg); box-shadow: 0 6px 14px rgba(0, 0, 0, 0.5); }
+.bgt-grid i { border-radius: 1px; background: var(--parchment); }
+.bgt-grid i.on { border-radius: 50%; background: radial-gradient(circle at 35% 30%, var(--brass-pale), var(--brass-light) 45%, var(--brass) 80%, #7a5a18); box-shadow: inset 0 0 0 1px rgba(90, 60, 10, 0.5); animation: bgt-blink 2.4s ease-in-out infinite; }
 .bgt-grid i:nth-child(3n).on { animation-delay: -0.8s; }
 .bgt-grid i:nth-child(4n).on { animation-delay: -1.6s; }
-.bgt-grid i.star { background: radial-gradient(circle, #fff6c8, #ffd76a 60%, #ff9f1c); box-shadow: 0 0 12px #ffd76a; }
+.bgt-grid i.star { background: var(--pitch); box-shadow: inset 0 0 0 1px var(--brass); }
 .bgt-ball {
     position: absolute;
-    right: 8%;
-    bottom: 8%;
+    right: 10%;
+    bottom: 10%;
     display: grid;
     place-items: center;
-    width: 34%;
+    width: 30%;
+    max-width: 58px;
     aspect-ratio: 1;
     border-radius: 50%;
-    color: #1b0838;
-    font: 900 clamp(0.7rem, 3vw, 1rem) / 1 "Orbitron", sans-serif;
-    background: radial-gradient(circle at 32% 28%, #fff 0 12%, #ffd76a 40%, #ff7a00 100%);
-    box-shadow: 0 0 18px rgba(255, 190, 70, 0.8), inset -4px -6px 10px rgba(120, 40, 0, 0.45);
+    color: var(--brass-pale);
+    font: 400 clamp(0.9rem, 4vw, 1.3rem) / 1 var(--font-display);
+    background: radial-gradient(circle at 32% 28%, #fff 0 8%, var(--rum-light) 38%, var(--rum-dark) 100%);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5), inset -4px -6px 10px rgba(40, 0, 0, 0.45);
     animation: bgt-bounce 2.2s cubic-bezier(.3, 1.6, .5, 1) infinite;
 }
-@keyframes bgt-blink { 50% { filter: brightness(1.7) hue-rotate(60deg); } }
+.bgt-ball b { font-weight: 400; }
+.bgt-hat { position: absolute; right: 15%; bottom: 33%; width: 14%; max-width: 28px; height: 13%; background: linear-gradient(160deg, var(--rum-light), var(--rum-dark)); clip-path: polygon(0 100%, 100% 100%, 85% 0); transform: rotate(18deg); animation: bgt-bounce 2.2s cubic-bezier(.3, 1.6, .5, 1) infinite; }
+@keyframes bgt-blink { 50% { filter: brightness(1.35); } }
 @keyframes bgt-bounce { 0%, 100% { transform: translateY(0) rotate(0); } 45% { transform: translateY(-14%) rotate(-12deg); } }
 
 /* 見出し */
-.bg-hero { text-align: center; }
-.bg-kicker { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin: 0; font: 700 0.66rem/1 var(--bg-display); letter-spacing: 0.28em; color: var(--bg-muted); }
-.bg-kicker span { padding: 4px 8px; border: 1px solid var(--bg-line); border-radius: 999px; background: var(--bg-glass); }
+.bg-hero { padding-top: 16px; text-align: center; }
+.bg-kicker { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin: 0; font: 400 0.72rem/1 var(--font-title); letter-spacing: 0.18em; color: var(--bg-muted); }
+.bg-kicker span { padding: 4px 8px; border: 1px solid var(--bg-line); border-radius: var(--radius-sm); background: rgba(0, 0, 0, 0.28); }
 .bg-title {
+    position: relative;
     display: flex;
     justify-content: center;
     gap: 0.04em;
-    margin: 10px 0 4px;
-    font: 400 clamp(3.4rem, 17vw, 7rem) / 0.95 "Pirata One", var(--bg-display);
+    margin: 8px 0 2px;
+    padding: 0;
+    font: 400 clamp(3.2rem, 16vw, 6rem) / 0.95 var(--font-display);
     letter-spacing: 0.04em;
-    color: #fff;
     border: 0;
 }
 .bg-title span {
     display: inline-block;
-    background: linear-gradient(180deg, #fffbe6 8%, #ffd76a 40%, #c8871e 62%, #fff1b8 70%, #9a5a12 100%);
+    background: linear-gradient(180deg, var(--brass-pale) 8%, var(--brass-light) 42%, var(--brass) 64%, var(--brass-pale) 72%, #7a5a18 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
-    filter: drop-shadow(0 0 14px rgba(255, 190, 70, 0.5)) drop-shadow(0 4px 0 #5a0d16) drop-shadow(0 7px 0 rgba(0, 0, 0, 0.45));
+    filter: drop-shadow(0 3px 0 var(--rum-dark)) drop-shadow(0 6px 8px rgba(0, 0, 0, 0.6));
     animation: bg-title-float 3.2s ease-in-out infinite;
+    cursor: pointer;
 }
 .bg-title span:nth-child(1) { --i: 0; animation-delay: 0s; }
 .bg-title span:nth-child(2) { --i: 1; animation-delay: -0.3s; }
@@ -8046,132 +8040,124 @@ body.vg-story-open { overflow: hidden; }
 .bg-title span:nth-child(5) { --i: 4; animation-delay: -1.2s; }
 @keyframes bg-title-float {
     0%, 100% { transform: translateY(0) rotate(0); }
-    50% { transform: translateY(-6px) rotate(-3deg); }
+    50% { transform: translateY(-5px) rotate(-3deg); }
 }
-.bg-title::after {
-    content: "BINGO";
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    z-index: -1;
-    transform: translate(-50%, -50%);
-    color: transparent;
-    -webkit-text-stroke: 1px rgba(255, 75, 92, 0.6);
-    animation: bg-glitch 4s steps(1) infinite;
-}
-.bg-title { position: relative; }
-@keyframes bg-glitch {
-    0%, 92%, 100% { transform: translate(-50%, -50%); opacity: 0.5; }
-    93% { transform: translate(-47%, -53%) skewX(12deg); opacity: 1; }
-    95% { transform: translate(-53%, -48%) skewX(-8deg); opacity: 0.9; }
-    97% { transform: translate(-50%, -51%); opacity: 1; }
-}
+.bg-tagline { margin: 0 0 4px; font: 400 clamp(0.9rem, 3.6vw, 1.08rem)/1.4 var(--font-title); letter-spacing: 0.08em; color: var(--lantern-soft); text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8); }
 .bg-sub { margin: 0; font-size: 0.82rem; color: var(--bg-muted); }
 
-/* HUD */
-.bg-label { margin: 0 0 4px; font: 700 0.6rem/1 var(--bg-display); letter-spacing: 0.25em; color: var(--bg-muted); }
-.bg-label small { letter-spacing: 0.05em; margin-left: 6px; }
+/* 計器 (甲板の中の船材の板) */
+.bg-label { margin: 0 0 6px; font: 400 0.74rem/1 var(--font-title); letter-spacing: 0.14em; color: var(--bg-muted); }
 .bg-hud {
     display: grid;
     grid-template-columns: auto 1fr auto;
     align-items: center;
     gap: 14px;
-    margin: 18px 0 12px;
-    padding: 14px;
-    border: 1px solid var(--bg-line);
-    border-radius: 20px;
-    background: linear-gradient(135deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.02));
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+    margin: 16px 0 0;
+    padding: 12px 14px;
+    background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.06), transparent 30%),
+        var(--img-wood),
+        linear-gradient(180deg, var(--timber), var(--pitch-light) 60%, var(--pitch));
+    background-size: auto, 260px, auto;
+    background-blend-mode: normal, multiply, normal;
+    border: 1px solid var(--brass);
+    border-radius: var(--radius-sm);
+    box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.3), 0 6px 16px rgba(0, 0, 0, 0.45);
 }
-.bg-gauge { position: relative; width: 96px; height: 96px; }
+.bg-gauge { position: relative; width: 92px; height: 92px; }
 .bg-gauge svg { width: 100%; height: 100%; transform: rotate(-90deg); }
-.bg-gauge circle { fill: none; stroke-width: 9; }
-.bg-gauge-track { stroke: rgba(255, 255, 255, 0.09); }
-.bg-gauge-bar { stroke: url(#bg-gauge-grad); stroke-linecap: round; transition: stroke-dashoffset 1s cubic-bezier(.2, .9, .2, 1); filter: drop-shadow(0 0 6px #ffd76a); }
+.bg-gauge circle { fill: none; stroke-width: 8; }
+.bg-gauge-track { stroke: rgba(0, 0, 0, 0.45); }
+.bg-gauge-bar { stroke: url(#bg-gauge-grad); stroke-linecap: round; transition: stroke-dashoffset 1s cubic-bezier(.2, .9, .2, 1); }
 .bg-gauge-num { position: absolute; inset: 0; display: grid; place-content: center; margin: 0; text-align: center; line-height: 1; }
-.bg-gauge-num strong { font: 900 1.7rem/1 var(--bg-display); }
-.bg-gauge-num small { font-size: 0.62rem; color: var(--bg-muted); }
+.bg-gauge-num strong { font: 400 1.9rem/1 var(--font-display); color: var(--brass-pale); }
+.bg-gauge-num small { font-size: 0.66rem; color: var(--bg-muted); }
 .bg-next { min-width: 0; text-align: center; }
 .bg-clock {
     margin: 0;
-    font: 700 clamp(1.4rem, 7vw, 2.3rem)/1 var(--bg-display);
+    font: 400 clamp(1.7rem, 8vw, 2.6rem)/1 var(--font-display);
     font-variant-numeric: tabular-nums;
     letter-spacing: 0.06em;
-    color: #fff;
-    text-shadow: 0 0 12px rgba(255, 215, 106, 0.8), 0 0 30px rgba(212, 33, 61, 0.55);
+    color: var(--lantern-soft);
+    text-shadow: 0 0 14px var(--lantern-glow), 0 2px 0 rgba(0, 0, 0, 0.6);
 }
-.bg-clock.is-soon { color: #ffd76a; text-shadow: 0 0 14px #ff9f1c, 0 0 34px #ff3cac; animation: bg-soon 0.5s ease-in-out infinite alternate; }
+.bg-clock.is-soon { color: var(--lantern); text-shadow: 0 0 18px var(--lantern), 0 2px 0 var(--rum-dark); animation: bg-soon 0.5s ease-in-out infinite alternate; }
 @keyframes bg-soon { to { transform: scale(1.06); } }
-.bg-next-at { margin: 6px 0 0; font-size: 0.72rem; color: var(--bg-muted); }
+.bg-next-at { margin: 6px 0 0; font-size: 0.74rem; color: var(--bg-muted); }
 .bg-latest { text-align: center; }
+.bg-latest .bg-label { margin-bottom: 12px; }
 
-/* 球 (共通) */
+/* 球 (共通)。色ガラスのオーナメントに真鍮の口金 */
 .bg-ball {
-    --h: 300;
+    --h: 40;
     position: relative;
     display: grid;
     place-items: center;
     width: 34px;
     height: 34px;
     border-radius: 50%;
-    color: #fff;
-    font: 900 0.72rem/1 var(--bg-display);
-    background: radial-gradient(circle at 32% 26%, #fff 0 8%, hsl(var(--h), 100%, 68%) 34%, hsl(var(--h), 85%, 34%) 100%);
-    box-shadow: 0 0 12px hsla(var(--h), 100%, 60%, 0.55), inset -3px -5px 8px rgba(0, 0, 0, 0.35);
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+    font: 700 0.78rem/1 var(--font-body);
+    font-variant-numeric: lining-nums tabular-nums;
+    background: radial-gradient(circle at 32% 26%, #fff 0 7%, hsl(var(--h), 58%, 50%) 34%, hsl(var(--h), 62%, 22%) 100%);
+    box-shadow: 0 3px 6px rgba(0, 0, 0, 0.4), inset -3px -5px 8px rgba(0, 0, 0, 0.35);
 }
-.bg-ball span { position: relative; z-index: 1; }
-.bg-ball::before {
+.bg-ball::before { content: ""; position: absolute; inset: 20%; border-radius: 50%; background: var(--parchment-warm); box-shadow: inset 0 0 0 1px rgba(90, 60, 10, 0.35); }
+.bg-ball span { position: relative; z-index: 1; color: var(--ink); }
+.bg-ball::after, .bg-stage-ball::after {
     content: "";
     position: absolute;
-    inset: 22%;
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.92);
+    left: 50%;
+    top: -9%;
+    width: 30%;
+    height: 16%;
+    transform: translateX(-50%);
+    border-radius: 3px 3px 1px 1px;
+    background: linear-gradient(90deg, #7a5a18, var(--brass-pale) 45%, var(--brass));
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
 }
-.bg-ball span { color: hsl(var(--h), 80%, 25%); text-shadow: none; }
+/* マスターが引いた球は海賊旗の印 */
 .bg-ball.is-master::after {
-    content: "M";
-    position: absolute;
-    top: -4px;
-    right: -4px;
+    content: "☠";
+    top: -6px;
+    right: -6px;
+    left: auto;
     z-index: 2;
-    display: grid;
-    place-items: center;
-    width: 14px;
-    height: 14px;
+    width: 16px;
+    height: 16px;
+    transform: none;
     border-radius: 50%;
-    font: 900 0.5rem/1 var(--bg-display);
-    color: #1b0838;
-    background: var(--bg-gold);
-    box-shadow: 0 0 6px var(--bg-gold);
+    font: 900 0.62rem/16px sans-serif;
+    text-align: center;
+    color: #fff;
+    background: var(--pitch);
+    box-shadow: 0 0 0 1.5px var(--brass-light);
 }
-.bg-ball.is-big { width: 78px; height: 78px; font-size: 1.5rem; animation: bg-ball-idle 3s ease-in-out infinite; }
+.bg-ball.is-big { width: 76px; height: 76px; font-size: 1.6rem; animation: bg-ball-idle 3s ease-in-out infinite; }
 @keyframes bg-ball-idle { 50% { transform: translateY(-4px) rotate(-8deg); } }
 
-/* 成績 */
-.bg-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0 0 14px; }
-.bg-stats > div { padding: 10px 6px; text-align: center; border: 1px solid var(--bg-line); border-radius: 14px; background: var(--bg-glass); }
-.bg-stats dt { font: 700 0.56rem/1 var(--bg-display); letter-spacing: 0.22em; color: var(--bg-muted); }
-.bg-stats dd { margin: 6px 0 0; }
-.bg-stats strong { font: 900 1.45rem/1 var(--bg-display); }
-.bg-stats small { font-size: 0.62rem; color: var(--bg-muted); }
-.bg-stats .is-reach strong { color: #ff8fa3; text-shadow: 0 0 12px var(--bg-red); }
-.bg-stats .is-bingo strong { color: var(--bg-gold); text-shadow: 0 0 14px #ff9f1c; }
+/* 成績 (羊皮紙。並びは .casino-stats) */
+.bg-stats strong { font-weight: 700; }
+.bg-stats small { margin-left: 2px; font-size: 0.62em; font-weight: 400; color: var(--ink-soft); }
+.bg-stats .is-reach strong { color: var(--rum); }
+.bg-stats .is-bingo strong { color: var(--color-accent); }
+.bg-earned { font-size: 0.8rem !important; color: var(--ok); }
+.bg-earned:empty { display: none; }
 
-/* カード */
-.bg-card-wrap { width: min(100%, 620px); margin: 0 auto 16px; }
+/* カード: 船材に真鍮の枠。閉じたマスは羊皮紙の札、開いたマスはダブロン金貨 */
+.bg-card-wrap { width: min(100%, 620px); margin: 0 auto clamp(14px, 2.4vw, 24px); }
 .bg-card-frame {
     position: relative;
     padding: 8px;
-    border-radius: 20px;
-    background: linear-gradient(#081320, #081320) padding-box, conic-gradient(from var(--bg-angle, 0deg), #d4213d, #ffd76a, #1fae6a, #fff, #d4213d) border-box;
-    border: 2px solid transparent;
-    box-shadow: 0 0 40px rgba(232, 184, 74, 0.25), 0 20px 50px rgba(0, 0, 0, 0.5);
-    animation: bg-frame-spin 8s linear infinite;
+    background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.06), transparent 30%),
+        var(--img-wood),
+        linear-gradient(180deg, var(--timber), var(--pitch-light) 55%, var(--pitch));
+    background-size: auto, 260px, auto;
+    background-blend-mode: normal, multiply, normal;
+    border: 2px solid var(--brass);
+    border-radius: 12px;
+    box-shadow: inset 0 0 0 3px rgba(0, 0, 0, 0.3), var(--shadow-deep);
 }
-@property --bg-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
-@keyframes bg-frame-spin { to { --bg-angle: 360deg; } }
 .bg-card {
     display: grid;
     grid-template-columns: repeat(10, minmax(0, 1fr));
@@ -8181,28 +8167,29 @@ body.vg-story-open { overflow: hidden; }
     perspective: 700px;
 }
 .bg-cell {
-    --h: 300;
+    --h: 40;
     position: relative;
     display: grid;
     place-items: center;
     min-width: 0;
-    border-radius: clamp(4px, 1.2vw, 9px);
-    font: 700 clamp(0.58rem, 2.6vw, 1rem)/1 var(--bg-display);
-    font-variant-numeric: tabular-nums;
-    color: rgba(235, 230, 255, 0.7);
-    background: linear-gradient(160deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02));
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+    border-radius: 2px;
+    font: 700 clamp(0.62rem, 2.8vw, 1.06rem)/1 var(--font-body);
+    font-variant-numeric: lining-nums tabular-nums;
+    color: var(--ink);
+    background: linear-gradient(160deg, var(--parchment-warm), var(--parchment) 60%, var(--parchment-edge));
+    box-shadow: inset 0 0 0 1px rgba(120, 82, 34, 0.35), 0 1px 2px rgba(0, 0, 0, 0.45);
     transform-style: preserve-3d;
-    transition: background 0.4s, color 0.4s, box-shadow 0.4s, transform 0.4s;
+    transition: background 0.4s, color 0.4s, box-shadow 0.4s, border-radius 0.4s, transform 0.4s;
     cursor: pointer;
     user-select: none;
 }
 .bg-cell-face { display: grid; place-items: center; width: 100%; height: 100%; }
 .bg-cell.is-open {
-    color: #fff;
-    background: radial-gradient(circle at 30% 25%, hsla(var(--h), 100%, 80%, 0.95), hsla(var(--h), 95%, 52%, 0.9) 55%, hsla(var(--h), 90%, 30%, 0.95));
-    box-shadow: 0 0 12px hsla(var(--h), 100%, 60%, 0.7), inset 0 0 0 1px rgba(255, 255, 255, 0.45);
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+    border-radius: 50%;
+    color: #4a2f08;
+    background: radial-gradient(circle at 34% 28%, var(--brass-pale), var(--brass-light) 42%, var(--brass) 78%, #7a5a18);
+    box-shadow: inset 0 0 0 1px rgba(255, 244, 210, 0.7), inset 0 0 0 clamp(2px, 0.6vw, 4px) rgba(122, 90, 24, 0.55), 0 2px 4px rgba(0, 0, 0, 0.55);
+    text-shadow: 0 1px 0 rgba(255, 244, 210, 0.7);
 }
 .bg-cell.is-open::after {
     content: "";
@@ -8217,81 +8204,87 @@ body.vg-story-open { overflow: hidden; }
 }
 @keyframes bg-sheen { 0%, 70% { background-position: 150% 0; } 100% { background-position: -100% 0; } }
 .bg-cell.is-reach {
-    color: #fff;
-    background: rgba(255, 77, 109, 0.18);
-    box-shadow: inset 0 0 0 2px var(--bg-red), 0 0 14px var(--bg-red);
+    color: var(--rum-dark);
+    background: var(--parchment-warm);
+    box-shadow: inset 0 0 0 2px var(--rum-light), 0 0 10px rgba(191, 59, 49, 0.7);
     animation: bg-reach 0.9s ease-in-out infinite;
 }
-@keyframes bg-reach { 50% { box-shadow: inset 0 0 0 2px #ffd0d8, 0 0 26px 4px var(--bg-red); transform: scale(1.08); } }
+@keyframes bg-reach { 50% { box-shadow: inset 0 0 0 2px var(--rum), 0 0 20px 3px var(--rum-light); transform: scale(1.08); } }
 .bg-cell.is-line {
     z-index: 1;
     animation: bg-line-cell 1.6s ease-in-out infinite;
     animation-delay: calc(var(--d, 0ms) * -1);
 }
-@keyframes bg-line-cell { 50% { filter: brightness(1.45) saturate(1.3); transform: translateZ(14px) scale(1.06); } }
+@keyframes bg-line-cell { 50% { filter: brightness(1.25) drop-shadow(0 0 6px var(--lantern)); transform: translateZ(14px) scale(1.06); } }
 .bg-cell.is-hit { animation: bg-flip 1.1s cubic-bezier(.2, 1.4, .3, 1) both; z-index: 3; }
 @keyframes bg-flip {
     0% { transform: rotateY(0) scale(1); filter: brightness(1); }
-    35% { transform: rotateY(180deg) scale(1.9); filter: brightness(2.4); box-shadow: 0 0 40px 12px hsla(var(--h), 100%, 60%, 0.9); }
+    35% { transform: rotateY(180deg) scale(1.9); filter: brightness(1.7); box-shadow: 0 0 34px 10px var(--lantern); }
     100% { transform: rotateY(360deg) scale(1); filter: brightness(1); }
 }
 .bg-cell.is-poke { animation: bg-poke 0.5s ease; }
 @keyframes bg-poke { 40% { transform: scale(0.85) rotate(-6deg); } }
+/* フリー: 海賊旗のドクロにサンタ帽 */
 .bg-cell.is-free {
-    font-family: var(--bg-display);
-    color: #3b1600;
-    background: radial-gradient(circle at 50% 40%, #fffbe0, #ffd76a 45%, #ff9f1c 80%, #c2410c);
-    box-shadow: 0 0 24px rgba(255, 190, 70, 0.75), inset 0 0 0 2px rgba(255, 255, 255, 0.6);
-    overflow: hidden;
-    cursor: default;
+    overflow: visible;
+    border-radius: var(--radius-sm);
+    color: var(--brass-pale);
+    background: radial-gradient(circle at 50% 38%, var(--pitch-light), var(--pitch) 75%);
+    box-shadow: inset 0 0 0 2px var(--brass), inset 0 0 0 4px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.6);
+    text-shadow: none;
+    cursor: pointer;
 }
-.bg-free-star { color: #fff; font-size: clamp(1.6rem, 9vw, 3.6rem); line-height: 1; animation: bg-star-spin 6s linear infinite; text-shadow: 0 0 12px #fff; }
-.bg-free-text { position: absolute; bottom: 10%; font-size: clamp(0.5rem, 2.2vw, 0.85rem); font-weight: 900; letter-spacing: 0.25em; }
-@keyframes bg-star-spin { to { transform: rotate(360deg); } }
+.bg-cell.is-free::after { display: none; }
+.bg-free-star { color: var(--parchment-warm); font-size: clamp(1.6rem, 9vw, 3.6rem); line-height: 1; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.6); animation: bg-skull 2.4s ease-in-out infinite; }
+@keyframes bg-skull { 50% { transform: rotate(-8deg) scale(1.08); } }
+.bg-free-text { position: absolute; bottom: 8%; font: 400 clamp(0.5rem, 2.2vw, 0.8rem)/1 var(--font-title); letter-spacing: 0.25em; color: var(--brass-light); }
+.bg-free-hat {
+    position: absolute;
+    top: 4%;
+    left: 50%;
+    z-index: 1;
+    width: 38%;
+    height: 30%;
+    transform: translateX(-30%) rotate(14deg);
+    background: linear-gradient(160deg, var(--rum-light), var(--rum-dark));
+    clip-path: polygon(0 100%, 100% 100%, 85% 0);
+    animation: bg-hat 2.4s ease-in-out infinite;
+}
+.bg-free-hat::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 22%; background: #fff; }
+.bg-free-hat::before { content: ""; position: absolute; right: 6%; top: 0; width: 18%; aspect-ratio: 1; border-radius: 50%; background: #fff; }
+@keyframes bg-hat { 50% { transform: translateX(-30%) rotate(4deg); } }
 .bg-card.is-assembling .bg-cell { animation: bg-assemble 0.9s cubic-bezier(.2, 1.3, .3, 1) both; animation-delay: var(--d, 0ms); }
 @keyframes bg-assemble {
     0% { opacity: 0; transform: translateZ(-400px) rotateX(80deg) scale(0.2); }
     100% { opacity: 1; transform: none; }
 }
+/* そろったラインはランタンの光の筋 */
 .bg-lines { position: absolute; inset: 8px; width: calc(100% - 16px); height: calc(100% - 16px); pointer-events: none; overflow: visible; z-index: 4; }
 .bg-lines line {
-    stroke: #fff;
+    stroke: #fff6dc;
     stroke-width: 0.05;
     stroke-linecap: round;
     stroke-dasharray: 1;
     stroke-dashoffset: 1;
-    animation: bg-laser 0.9s cubic-bezier(.6, 0, .2, 1) forwards, bg-laser-hue 2.4s linear infinite;
+    animation: bg-laser 0.9s cubic-bezier(.6, 0, .2, 1) forwards;
 }
 .bg-lines line.is-glow {
-    stroke: #ff3cac;
+    stroke: var(--lantern);
     stroke-width: 0.2;
     opacity: 0.5;
     animation: bg-laser 0.9s cubic-bezier(.6, 0, .2, 1) forwards, bg-laser-glow 1.2s ease-in-out infinite alternate;
 }
-@keyframes bg-laser-glow { from { stroke: #ff3cac; opacity: 0.3; } to { stroke: #ffd76a; opacity: 0.55; } }
+@keyframes bg-laser-glow { from { opacity: 0.3; } to { opacity: 0.6; } }
 @keyframes bg-laser { to { stroke-dashoffset: 0; } }
-@keyframes bg-laser-hue { 50% { stroke: #ffe7a0; } }
-.bg-card-scan {
-    position: absolute;
-    inset: 8px;
-    border-radius: 14px;
-    background: linear-gradient(180deg, transparent 0%, rgba(255, 215, 106, 0.1) 48%, rgba(255, 215, 106, 0.25) 50%, transparent 52%);
-    background-size: 100% 220%;
-    mix-blend-mode: screen;
-    pointer-events: none;
-    animation: bg-scan 6s linear infinite;
-    z-index: 5;
-}
-@keyframes bg-scan { from { background-position: 0 120%; } to { background-position: 0 -120%; } }
-.bg-card-note { margin: 10px 0 0; text-align: center; font-size: 0.8rem; color: var(--bg-muted); }
+.bg-card-note { margin: 10px 0 0; text-align: center; font-size: 0.84rem; color: var(--brass-pale); text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); }
 
-/* 引いた球の列 */
-.bg-rail-box { margin: 0 0 16px; }
+/* 引いた球の列 (羊皮紙) */
+.bg-rail-box h3 small, .bg-panel h3 small { margin-left: 8px; font-size: 0.8em; letter-spacing: 0.04em; color: var(--ink-soft); }
 .bg-rail {
     display: flex;
     gap: 8px;
     margin: 0;
-    padding: 6px 4px 10px;
+    padding: 8px 4px 6px;
     list-style: none;
     overflow-x: auto;
     scrollbar-width: thin;
@@ -8299,34 +8292,30 @@ body.vg-story-open { overflow: hidden; }
     -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent);
 }
 .bg-rail .bg-ball { flex: none; }
-.bg-rail .bg-ball.is-new { width: 44px; height: 44px; font-size: 0.86rem; animation: bg-rail-in 0.8s cubic-bezier(.2, 1.6, .4, 1) both; }
-.bg-rail .bg-ball:not(.is-mine) { filter: saturate(0.35) brightness(0.75); }
-.bg-rail .bg-ball.is-mine { outline: 2px solid #fff; outline-offset: 2px; }
-.bg-rail-empty { font-size: 0.8rem; color: var(--bg-muted); }
+.bg-rail .bg-ball.is-new { width: 44px; height: 44px; font-size: 0.95rem; animation: bg-rail-in 0.8s cubic-bezier(.2, 1.6, .4, 1) both; }
+.bg-rail .bg-ball:not(.is-mine) { filter: saturate(0.3) opacity(0.7); }
+.bg-rail .bg-ball.is-mine { outline: 2px solid var(--rum); outline-offset: 2px; }
+.bg-rail-empty { font-size: 0.84rem; color: var(--ink-soft); }
 @keyframes bg-rail-in { from { transform: translateX(-60px) scale(0.2) rotate(-360deg); opacity: 0; } }
 
-/* パネル */
-.bg-panels { display: grid; gap: 12px; }
-.bg-panel { padding: 14px; border: 1px solid var(--bg-line); border-radius: 18px; background: rgba(255, 255, 255, 0.04); }
-.bg-panel-title { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; padding: 0; font: 800 0.95rem/1.2 var(--bg-heavy); color: #fff; border: 0; }
-.bg-panel-title::before, .bg-panel-title::after { display: none; }
-.bg-panel-title span { font: 900 0.62rem/1 var(--bg-display); letter-spacing: 0.25em; color: var(--bg-pink); }
-.bg-panel-title small { margin-left: auto; font-size: 0.72rem; color: var(--bg-muted); }
-.bg-panel-note { margin: 0 0 8px; font-size: 0.72rem; color: var(--bg-muted); }
+/* 抽選マップ・番付・ルール (羊皮紙) */
+.bg-panels { display: grid; gap: 0 clamp(14px, 2.4vw, 24px); }
+.bg-panel-note { margin: -6px 0 10px; font-size: 0.8rem; color: var(--ink-soft); }
 .bg-map { display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); gap: 2px; }
 .bg-map span {
-    --h: 300;
+    --h: 40;
     display: grid;
     place-items: center;
     aspect-ratio: 1;
-    border-radius: 3px;
-    font: 600 clamp(0.36rem, 1.5vw, 0.56rem)/1 var(--bg-display);
-    color: rgba(255, 255, 255, 0.25);
-    background: rgba(255, 255, 255, 0.04);
+    border-radius: 2px;
+    font: 600 clamp(0.4rem, 1.6vw, 0.6rem)/1 var(--font-body);
+    font-variant-numeric: lining-nums;
+    color: rgba(93, 74, 50, 0.55);
+    background: rgba(120, 82, 34, 0.1);
 }
-.bg-map span.is-mine { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45); color: rgba(255, 255, 255, 0.6); }
-.bg-map span.is-drawn { color: #fff; background: hsl(var(--h), 90%, 50%); box-shadow: 0 0 6px hsla(var(--h), 100%, 60%, 0.8); }
-.bg-map span.is-drawn.is-mine { box-shadow: 0 0 0 1.5px #fff, 0 0 8px hsla(var(--h), 100%, 60%, 1); }
+.bg-map span.is-mine { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink-soft); }
+.bg-map span.is-drawn { color: var(--parchment-warm); background: hsl(var(--h), 52%, 36%); }
+.bg-map span.is-drawn.is-mine { color: #4a2f08; border-radius: 50%; background: radial-gradient(circle at 34% 28%, var(--brass-pale), var(--brass-light) 45%, var(--brass)); box-shadow: 0 0 0 1.5px var(--ink); }
 .bg-map span.is-last { animation: bg-reach 0.9s ease-in-out infinite; z-index: 1; }
 .bg-board { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
 .bg-board li {
@@ -8334,29 +8323,29 @@ body.vg-story-open { overflow: hidden; }
     grid-template-columns: 28px minmax(0, 1fr) auto auto;
     align-items: center;
     gap: 8px;
-    padding: 8px 10px;
-    border-radius: 12px;
-    background: rgba(255, 255, 255, 0.04);
-    font-size: 0.86rem;
+    padding: 7px 10px;
+    border-radius: var(--radius-sm);
+    background: rgba(120, 82, 34, 0.1);
+    font-size: 0.9rem;
 }
-.bg-board li small { grid-column: 2 / -1; font-size: 0.66rem; color: var(--bg-muted); }
-.bg-board li.is-me { background: linear-gradient(90deg, rgba(212, 33, 61, 0.35), rgba(31, 174, 106, 0.2)); box-shadow: inset 0 0 0 1px rgba(255, 215, 106, 0.6); }
-.bg-board li:nth-child(1) .bg-board-rank { color: #1b0838; background: linear-gradient(135deg, #fff6c8, #ffd76a, #ff9f1c); }
-.bg-board li:nth-child(2) .bg-board-rank { color: #1b0838; background: linear-gradient(135deg, #fff, #c9d6e8); }
-.bg-board li:nth-child(3) .bg-board-rank { color: #fff; background: linear-gradient(135deg, #f0a36b, #a0522d); }
-.bg-board-rank { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; font: 900 0.75rem/1 var(--bg-display); background: rgba(255, 255, 255, 0.1); }
+.bg-board li small { grid-column: 2 / -1; font-size: 0.72rem; color: var(--ink-soft); }
+.bg-board li.is-me { background: rgba(var(--brass-rgb), 0.28); box-shadow: inset 0 0 0 1px var(--brass); }
+.bg-board-rank { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; font: 700 0.8rem/1 var(--font-body); font-variant-numeric: lining-nums; color: var(--ink); background: rgba(120, 82, 34, 0.18); }
+.bg-board li:nth-child(1) .bg-board-rank { background: radial-gradient(circle at 34% 28%, var(--brass-pale), var(--brass-light) 45%, var(--brass)); }
+.bg-board li:nth-child(2) .bg-board-rank { background: linear-gradient(135deg, #fff, #b9c2cc); }
+.bg-board li:nth-child(3) .bg-board-rank { color: #fff; background: linear-gradient(135deg, #c98a55, #7a4a22); }
 .bg-board-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
-.bg-board-bingo, .bg-board-reach { padding: 3px 7px; border-radius: 999px; font: 900 0.6rem/1 var(--bg-display); letter-spacing: 0.06em; white-space: nowrap; }
-.bg-board-bingo { color: #1b0838; background: linear-gradient(90deg, #ffd76a, #ff9f1c); box-shadow: 0 0 10px rgba(255, 190, 70, 0.7); }
-.bg-board-reach { color: #fff; background: var(--bg-red); }
-.bg-board-open { font: 700 0.8rem/1 var(--bg-display); }
-.bg-board-open small { font-size: 0.6rem; color: var(--bg-muted); }
-.bg-board-empty { color: var(--bg-muted); }
-.bg-rules { margin: 0; padding-left: 1.1em; font-size: 0.8rem; line-height: 1.7; color: rgba(240, 236, 255, 0.85); }
+.bg-board-bingo, .bg-board-reach { padding: 3px 7px; border-radius: var(--radius-sm); font: 700 0.68rem/1 var(--font-body); letter-spacing: 0.06em; white-space: nowrap; }
+.bg-board-bingo { color: var(--brass-pale); background: var(--rum); }
+.bg-board-reach { color: var(--rum); box-shadow: inset 0 0 0 1px var(--rum-light); }
+.bg-board-open { font-weight: 700; font-variant-numeric: tabular-nums; }
+.bg-board-open small { font-size: 0.7em; color: var(--ink-soft); }
+.bg-board-empty { color: var(--ink-soft); }
+.bg-rules { margin-bottom: 0; }
 
-/* 抽選の演出 (画面いっぱい) */
+/* 抽選の演出 (画面いっぱい)。夜の海に浮かぶ球 */
 .bg-stage {
-    --h: 300;
+    --h: 40;
     position: fixed;
     inset: 0;
     z-index: 1000;
@@ -8366,11 +8355,11 @@ body.vg-story-open { overflow: hidden; }
     gap: 14px;
     padding: 24px;
     overflow: hidden;
-    color: #fff;
+    color: var(--brass-pale);
     text-align: center;
-    background: radial-gradient(circle at 50% 46%, hsla(var(--h), 90%, 30%, 0.55), rgba(5, 2, 20, 0.94) 60%);
-    backdrop-filter: blur(6px) saturate(1.4);
-    -webkit-backdrop-filter: blur(6px) saturate(1.4);
+    background: radial-gradient(circle at 50% 46%, hsla(var(--h), 55%, 26%, 0.55), rgba(6, 13, 17, 0.95) 60%);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
     animation: bg-stage-in 0.35s ease both;
     cursor: pointer;
 }
@@ -8380,15 +8369,16 @@ body.vg-story-open { overflow: hidden; }
 @keyframes bg-stage-out { to { opacity: 0; transform: scale(0.92); filter: blur(8px); } }
 .bg-fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .bg-stage > :not(.bg-fx, .bg-stage-rings, .bg-stage-big, .bg-stage-skip, .bg-stage-scene) { position: relative; z-index: 1; }
-.bg-stage-count { margin: 0; font: 700 0.72rem/1 var(--bg-display); letter-spacing: 0.3em; color: rgba(255, 255, 255, 0.75); }
+.bg-stage-count { margin: 0; font: 400 0.9rem/1 var(--font-title); letter-spacing: 0.22em; color: var(--bg-muted); }
 .bg-stage-ball {
+    position: relative;
     display: grid;
     place-items: center;
     width: min(56vw, 260px);
     aspect-ratio: 1;
     border-radius: 50%;
-    background: radial-gradient(circle at 32% 26%, #fff 0 9%, hsl(var(--h), 100%, 68%) 34%, hsl(var(--h), 85%, 30%) 100%);
-    box-shadow: 0 0 60px hsla(var(--h), 100%, 60%, 0.8), 0 0 140px hsla(var(--h), 100%, 55%, 0.5), inset -18px -26px 40px rgba(0, 0, 0, 0.45);
+    background: radial-gradient(circle at 32% 26%, #fff 0 8%, hsl(var(--h), 58%, 50%) 34%, hsl(var(--h), 62%, 20%) 100%);
+    box-shadow: 0 0 50px hsla(var(--h), 70%, 50%, 0.6), 0 0 120px var(--lantern-glow), inset -18px -26px 40px rgba(0, 0, 0, 0.45);
 }
 .bg-stage-ball span {
     display: grid;
@@ -8396,11 +8386,11 @@ body.vg-story-open { overflow: hidden; }
     width: 64%;
     aspect-ratio: 1;
     border-radius: 50%;
-    background: #fff;
-    color: hsl(var(--h), 85%, 25%);
-    font: 900 clamp(2.6rem, 16vw, 5.4rem)/1 var(--bg-display);
+    background: var(--parchment-warm);
+    color: var(--ink);
+    font: 400 clamp(2.8rem, 17vw, 5.8rem)/1 var(--font-display);
     font-variant-numeric: tabular-nums;
-    box-shadow: inset 0 -6px 14px rgba(0, 0, 0, 0.15);
+    box-shadow: inset 0 0 0 2px rgba(120, 82, 34, 0.4), inset 0 -6px 14px rgba(120, 82, 34, 0.25);
 }
 .bg-stage:not(.is-ball):not(.is-bingo) .bg-stage-ball { opacity: 0; transform: scale(0); }
 .bg-stage.is-ball .bg-stage-ball { animation: bg-ball-drop 0.9s cubic-bezier(.2, 1.5, .4, 1) both, bg-ball-wobble 0.18s linear 0.9s infinite; }
@@ -8415,48 +8405,48 @@ body.vg-story-open { overflow: hidden; }
 @keyframes bg-ball-wobble { 25% { transform: translate(2px, -1px) rotate(3deg); } 75% { transform: translate(-2px, 1px) rotate(-3deg); } }
 @keyframes bg-ball-lock { 0% { transform: scale(1.5); } 60% { transform: scale(0.92); } 100% { transform: scale(1); } }
 @keyframes bg-chroma {
-    0% { text-shadow: -12px 0 #ff00c8, 12px 0 #00e5ff; letter-spacing: 0.2em; }
+    0% { text-shadow: -10px 0 var(--rum-light), 10px 0 var(--brass); letter-spacing: 0.2em; }
     100% { text-shadow: 0 0 transparent, 0 0 transparent; letter-spacing: 0; }
 }
 .bg-stage-rings { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
-.bg-stage-rings i { position: absolute; top: 46%; left: 50%; width: 40px; height: 40px; margin: -20px; border-radius: 50%; border: 3px solid hsl(var(--h), 100%, 75%); opacity: 0; }
+.bg-stage-rings i { position: absolute; top: 46%; left: 50%; width: 40px; height: 40px; margin: -20px; border-radius: 50%; border: 3px solid var(--lantern); opacity: 0; }
 .bg-stage.is-lock .bg-stage-rings i { animation: bg-ring 1.1s cubic-bezier(.1, .7, .3, 1) both; }
-.bg-stage.is-lock .bg-stage-rings i:nth-child(2) { animation-delay: 0.12s; border-color: #fff; }
-.bg-stage.is-lock .bg-stage-rings i:nth-child(3) { animation-delay: 0.24s; border-color: var(--bg-gold); }
+.bg-stage.is-lock .bg-stage-rings i:nth-child(2) { animation-delay: 0.12s; border-color: var(--brass-pale); }
+.bg-stage.is-lock .bg-stage-rings i:nth-child(3) { animation-delay: 0.24s; border-color: var(--brass); }
 @keyframes bg-ring { 0% { opacity: 1; transform: scale(1); border-width: 10px; } 100% { opacity: 0; transform: scale(28); border-width: 1px; } }
-.bg-stage-caption { min-height: 1.5em; margin: 0; font: 400 clamp(1rem, 5vw, 1.5rem)/1.3 var(--bg-heavy); opacity: 0; transform: translateY(14px); transition: opacity 0.3s, transform 0.3s; }
+.bg-stage-caption { min-height: 1.5em; margin: 0; font: 400 clamp(1.05rem, 5vw, 1.5rem)/1.3 var(--font-title); letter-spacing: 0.06em; opacity: 0; transform: translateY(14px); transition: opacity 0.3s, transform 0.3s; }
 .bg-stage.is-lock .bg-stage-caption { opacity: 1; transform: none; }
-.bg-stage.is-hit .bg-stage-caption { color: var(--bg-gold); text-shadow: 0 0 18px #ff9f1c; }
-.bg-stage.is-miss .bg-stage-caption { color: rgba(255, 255, 255, 0.6); }
+.bg-stage.is-hit .bg-stage-caption { color: var(--lantern-soft); text-shadow: 0 0 16px var(--lantern); }
+.bg-stage.is-miss .bg-stage-caption { color: var(--bg-muted); }
 .bg-stage.is-miss .bg-stage-ball { filter: saturate(0.7); }
-.bg-stage-big { position: absolute; left: 0; right: 0; top: 12%; margin: 0; font: 900 clamp(3rem, 20vw, 9rem)/1 var(--bg-display); pointer-events: none; }
+.bg-stage-big { position: absolute; left: 0; right: 0; top: 12%; margin: 0; font: 400 clamp(3rem, 20vw, 9rem)/1 var(--font-display); pointer-events: none; }
 .bg-stage-big:empty { display: none; }
 .bg-stage-big.is-reach {
-    color: transparent;
-    -webkit-text-stroke: 2px #ff8fa3;
-    text-shadow: 0 0 30px var(--bg-red);
+    font-size: clamp(2.6rem, 16vw, 8rem);
+    color: var(--rum-light);
+    text-shadow: 0 4px 0 var(--rum-dark), 0 0 30px rgba(191, 59, 49, 0.8);
     animation: bg-reach-text 1.2s cubic-bezier(.2, 1.6, .4, 1) both;
 }
 @keyframes bg-reach-text { 0% { transform: scale(3) skewX(-20deg); opacity: 0; } 60% { opacity: 1; } 100% { transform: scale(1) skewX(-8deg); } }
-.bg-stage.is-bingo { background: radial-gradient(circle at 50% 50%, rgba(255, 190, 70, 0.4), rgba(5, 2, 20, 0.92) 65%); }
+.bg-stage.is-bingo { background: radial-gradient(circle at 50% 50%, rgba(255, 182, 72, 0.38), rgba(6, 13, 17, 0.94) 65%); }
 .bg-stage.is-bingo .bg-stage-ball, .bg-stage.is-bingo .bg-stage-rings { display: none; }
-.bg-stage.is-bingo .bg-stage-caption { opacity: 1; transform: none; color: #fff; margin-top: 46vh; }
-.bg-stage-big.is-bingo { top: 34%; display: flex; justify-content: center; font-family: "Pirata One", var(--bg-display); font-weight: 400; font-size: clamp(4rem, 24vw, 11rem); }
+.bg-stage.is-bingo .bg-stage-caption { opacity: 1; transform: none; color: var(--brass-pale); margin-top: 46vh; }
+.bg-stage-big.is-bingo { top: 34%; display: flex; justify-content: center; font-size: clamp(4rem, 24vw, 11rem); }
 .bg-stage-big.is-bingo span {
     display: inline-block;
-    background: linear-gradient(180deg, #fffbe0, #ffd76a 45%, #d4213d);
+    background: linear-gradient(180deg, var(--brass-pale), var(--brass-light) 45%, var(--brass) 75%, #7a5a18);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
-    filter: drop-shadow(0 0 22px rgba(255, 190, 70, 0.9)) drop-shadow(0 6px 0 #5b1a6e);
+    filter: drop-shadow(0 0 20px var(--lantern)) drop-shadow(0 6px 0 var(--rum-dark));
     animation: bg-bingo-letter 0.8s cubic-bezier(.2, 2, .4, 1) both, bg-bingo-dance 0.6s ease-in-out infinite alternate;
     animation-delay: calc(var(--i) * 0.09s), calc(0.8s + var(--i) * 0.09s);
 }
 @keyframes bg-bingo-letter { 0% { transform: translateY(-80vh) rotate(calc(var(--i) * 90deg - 200deg)) scale(3); opacity: 0; } 100% { transform: none; opacity: 1; } }
 @keyframes bg-bingo-dance { to { transform: translateY(-14px) rotate(calc((var(--i) - 2.5) * 4deg)) scale(1.06); } }
-.bg-stage-skip { position: absolute; bottom: max(18px, env(safe-area-inset-bottom)); left: 0; right: 0; margin: 0; font: 700 0.6rem/1 var(--bg-display); letter-spacing: 0.4em; color: rgba(255, 255, 255, 0.4); }
+.bg-stage-skip { position: absolute; bottom: max(18px, env(safe-area-inset-bottom)); left: 0; right: 0; margin: 0; font: 400 0.74rem/1 var(--font-title); letter-spacing: 0.3em; color: rgba(246, 227, 178, 0.45); }
 
-/* 知らせ (カードの発行・不在のあいだの球) */
+/* 知らせ (カードの発行・不在のあいだの球)。ラム赤の旗に真鍮の縁 */
 .bg-banner {
     position: fixed;
     left: 50%;
@@ -8466,16 +8456,17 @@ body.vg-story-open { overflow: hidden; }
     gap: 4px;
     padding: 18px 28px;
     text-align: center;
-    border-radius: 18px;
-    background: linear-gradient(135deg, rgba(180, 20, 40, 0.95), rgba(20, 110, 70, 0.95));
-    border: 2px solid #ffd76a;
-    box-shadow: 0 20px 60px rgba(212, 33, 61, 0.5), inset 0 0 0 4px rgba(0, 0, 0, 0.2);
+    color: var(--brass-pale);
+    border-radius: var(--radius-md);
+    background: linear-gradient(160deg, var(--rum), var(--rum-dark));
+    border: 2px solid var(--brass);
+    box-shadow: var(--shadow-deep), inset 0 0 0 3px rgba(0, 0, 0, 0.25);
     transform: translateX(-50%);
     animation: bg-banner 3.2s cubic-bezier(.2, 1.4, .3, 1) both;
     pointer-events: none;
 }
-.bg-banner strong { font: 400 clamp(2rem, 11vw, 3.2rem)/1 "Pirata One", var(--bg-display); letter-spacing: 0.06em; color: #ffd76a; }
-.bg-banner span { font-size: 0.85rem; }
+.bg-banner strong { font: 400 clamp(2rem, 11vw, 3.2rem)/1 var(--font-display); letter-spacing: 0.06em; color: var(--brass-light); }
+.bg-banner span { font-size: 0.9rem; }
 @keyframes bg-banner {
     0% { opacity: 0; transform: translateX(-50%) scale(0.3) rotate(-8deg); }
     12% { opacity: 1; transform: translateX(-50%) scale(1.08) rotate(2deg); }
@@ -8492,33 +8483,7 @@ body.bg-shake #bingo-view { animation: bg-shake 0.5s cubic-bezier(.36, .07, .19,
     40%, 60% { transform: translate3d(7px, -3px, 0) rotate(0.4deg); }
 }
 
-/* ビンゴの画面では、見出しの写真を出さずに夜空を広く見せる */
-body[data-casino-view="bingo"] header.hero { display: none; }
-body[data-casino-view="bingo"] main { margin-top: 12px; }
-
-@media (min-width: 760px) {
-    .bg-room { padding: 30px 28px 32px; }
-    .bg-panels { grid-template-columns: 1.3fr 1fr; }
-    .bg-panels .bg-panel:last-child { grid-column: 1 / -1; }
-}
-@media (max-width: 420px) {
-    .bg-room { padding: 16px 10px 20px; border-radius: 20px; margin-inline: -4px; }
-    .bg-hud { grid-template-columns: auto 1fr; gap: 10px; padding: 10px; }
-    .bg-latest { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 12px; }
-    .bg-latest .bg-label { margin: 0; }
-    .bg-ball.is-big { width: 58px; height: 58px; font-size: 1.15rem; }
-    .bg-gauge { width: 82px; height: 82px; }
-    .bg-stats { gap: 6px; }
-    .bg-stats strong { font-size: 1.2rem; }
-    .bg-card-frame { padding: 5px; border-radius: 16px; }
-    .bg-lines { inset: 5px; width: calc(100% - 10px); height: calc(100% - 10px); }
-}
-@media (prefers-reduced-motion: reduce) {
-    .bg-room *, .bg-room *::before, .bg-room *::after, .bg-stage * { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
-    .bg-lines line { stroke-dashoffset: 0; }
-}
-
-/* 海賊 × クリスマス (62.0): 電球の飾り・海賊船・波・オーナメントの球・サンタ帽のドクロ */
+/* 甲板の飾り: 電球・海賊船・波 */
 .bg-garland {
     position: absolute !important;
     z-index: 2 !important;
@@ -8539,121 +8504,75 @@ body[data-casino-view="bingo"] main { margin-top: 12px; }
     right: 0;
     top: -26px;
     height: 44px;
-    border-bottom: 2px solid rgba(40, 30, 20, 0.9);
+    border-bottom: 2px solid var(--timber-light);
     border-radius: 0 0 50% 50% / 0 0 100% 100%;
 }
 .bg-garland li {
     position: relative;
     top: 14px;
-    width: 9px;
-    height: 14px;
+    width: 8px;
+    height: 12px;
     border-radius: 50% 50% 45% 45%;
-    background: #d4213d;
-    box-shadow: 0 0 10px 2px #ff4b5c;
+    background: var(--rum-light);
+    box-shadow: 0 0 8px 1px var(--rum-light);
     animation: bg-bulb 1.8s ease-in-out infinite;
 }
-.bg-garland li::before { content: ""; position: absolute; top: -4px; left: 2px; width: 5px; height: 5px; border-radius: 1px; background: #3a3226; }
-.bg-garland li:nth-child(4n+2) { background: #1fae6a; box-shadow: 0 0 10px 2px #3dffa0; animation-delay: -0.45s; }
-.bg-garland li:nth-child(4n+3) { background: #ffd76a; box-shadow: 0 0 10px 2px #ffd76a; animation-delay: -0.9s; }
-.bg-garland li:nth-child(4n) { background: #8fd8ff; box-shadow: 0 0 10px 2px #8fd8ff; animation-delay: -1.35s; }
+.bg-garland li::before { content: ""; position: absolute; top: -4px; left: 2px; width: 4px; height: 5px; border-radius: 1px; background: var(--timber); }
+.bg-garland li:nth-child(4n+2) { background: #3f9a68; box-shadow: 0 0 8px 1px #3f9a68; animation-delay: -0.45s; }
+.bg-garland li:nth-child(4n+3) { background: var(--lantern); box-shadow: 0 0 8px 1px var(--lantern); animation-delay: -0.9s; }
+.bg-garland li:nth-child(4n) { background: var(--brass-pale); box-shadow: 0 0 8px 1px var(--brass-pale); animation-delay: -1.35s; }
 .bg-garland li:nth-child(odd) { top: 20px; }
-@keyframes bg-bulb { 50% { filter: brightness(0.45); box-shadow: none; } }
-.bg-sea { position: absolute !important; z-index: 0 !important; left: 0; right: 0; top: 0; height: min(52vw, 340px); pointer-events: none; overflow: hidden; }
-.bg-ship { position: absolute; right: 2%; bottom: 14%; width: min(34vw, 220px); opacity: 0.5; animation: bg-ship-rock 6s ease-in-out infinite; transform-origin: 50% 90%; }
-.bg-ship-sail { fill: rgba(220, 230, 255, 0.18); stroke: rgba(255, 255, 255, 0.3); stroke-width: 1; }
-.bg-ship-mast { stroke: #1a120c; stroke-width: 3; }
-.bg-ship-flag { fill: #111; stroke: #d4213d; stroke-width: 1; }
-.bg-ship-hull { fill: #120a06; stroke: #5b3a1e; stroke-width: 1.5; }
-.bg-ship-tree { fill: #1fae6a; }
-.bg-ship-star { fill: #ffd76a; filter: drop-shadow(0 0 3px #ffd76a); }
-.bg-ship-lights circle { fill: #ffd76a; animation: bg-bulb 1.4s ease-in-out infinite; }
-.bg-ship-lights circle:nth-child(odd) { fill: #ff4b5c; animation-delay: -0.7s; }
+@keyframes bg-bulb { 50% { filter: brightness(0.5); box-shadow: none; } }
+.bg-sea { position: absolute !important; z-index: 0 !important; inset: 0; pointer-events: none; overflow: hidden; }
+.bg-ship { position: absolute; right: 2%; top: clamp(40px, 12vw, 90px); width: min(30vw, 200px); opacity: 0.5; animation: bg-ship-rock 6s ease-in-out infinite; transform-origin: 50% 90%; }
+.bg-ship-sail { fill: rgba(241, 227, 196, 0.2); stroke: rgba(241, 227, 196, 0.35); stroke-width: 1; }
+.bg-ship-mast { stroke: var(--pitch); stroke-width: 3; }
+.bg-ship-flag { fill: var(--pitch); stroke: var(--rum-light); stroke-width: 1; }
+.bg-ship-hull { fill: var(--pitch); stroke: var(--timber-light); stroke-width: 1.5; }
+.bg-ship-tree { fill: #2f7d52; }
+.bg-ship-star { fill: var(--lantern); }
+.bg-ship-lights circle { fill: var(--lantern); animation: bg-bulb 1.4s ease-in-out infinite; }
+.bg-ship-lights circle:nth-child(odd) { fill: var(--rum-light); animation-delay: -0.7s; }
 @keyframes bg-ship-rock { 50% { transform: rotate(-3deg) translateY(4px); } }
 .bg-wave {
     position: absolute;
     left: -50%;
     bottom: 0;
     width: 200%;
-    height: 28%;
-    background: radial-gradient(60px 14px at 30px 0, transparent 98%, rgba(10, 40, 70, 0.75) 100%) 0 0 / 60px 100% repeat-x;
+    height: 34px;
+    background: radial-gradient(60px 14px at 30px 0, transparent 98%, rgba(27, 93, 102, 0.55) 100%) 0 0 / 60px 100% repeat-x;
     animation: bg-wave 9s linear infinite;
 }
-.bg-wave + .bg-wave { bottom: -6%; opacity: 0.8; animation-duration: 6s; animation-direction: reverse; filter: brightness(0.7); }
+.bg-wave + .bg-wave { bottom: -8px; opacity: 0.8; animation-duration: 6s; animation-direction: reverse; filter: brightness(0.7); }
 @keyframes bg-wave { to { transform: translateX(60px); } }
-.bg-tagline { margin: 0 0 4px; font: 400 clamp(0.9rem, 3.6vw, 1.1rem)/1.4 "Shippori Mincho", serif; color: #ffe7a8; text-shadow: 0 0 10px rgba(255, 190, 70, 0.6); }
-.bg-hero { padding-top: 14px; }
 
-/* 球はクリスマスのオーナメント (金の口金) */
-.bg-ball::after, .bg-stage-ball::after {
-    content: "";
-    position: absolute;
-    left: 50%;
-    top: -9%;
-    width: 30%;
-    height: 16%;
-    transform: translateX(-50%);
-    border-radius: 3px 3px 1px 1px;
-    background: linear-gradient(90deg, #8a5a12, #ffe7a0 45%, #b07a1e);
-    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
+/* スマホではほかのゲームと同じく見出しの写真を出さない */
+@media (max-width: 719px) {
+    body[data-casino-view="bingo"] header.hero { display: none; }
+    body[data-casino-view="bingo"] main { margin-top: 10px; }
 }
-.bg-stage-ball { position: relative; }
-.bg-ball.is-master::after {
-    content: "☠";
-    top: -6px;
-    right: -6px;
-    left: auto;
-    width: 16px;
-    height: 16px;
-    transform: none;
-    border-radius: 50%;
-    font: 900 0.62rem/16px sans-serif;
-    text-align: center;
-    color: #fff;
-    background: #111;
-    box-shadow: 0 0 0 1.5px #ffd76a, 0 0 6px #ffd76a;
+@media (min-width: 760px) {
+    .bg-panels { grid-template-columns: 1.3fr 1fr; align-items: start; }
+    .bg-panels .bg-panel:last-child { grid-column: 1 / -1; }
 }
-
-/* フリーはサンタ帽のドクロ */
-.bg-cell.is-free { background: radial-gradient(circle at 50% 40%, #fff8dc, #ffd76a 40%, #c8871e 78%, #7a3e0a); overflow: visible; }
-.bg-free-star { color: #1a0f08; text-shadow: 0 2px 0 rgba(255, 255, 255, 0.5); animation: bg-skull 2.4s ease-in-out infinite; }
-@keyframes bg-skull { 50% { transform: rotate(-8deg) scale(1.08); } }
-.bg-free-hat {
-    position: absolute;
-    top: 4%;
-    left: 50%;
-    width: 38%;
-    height: 30%;
-    transform: translateX(-30%) rotate(14deg);
-    background: linear-gradient(160deg, #ff4b5c, #a3101f);
-    clip-path: polygon(0 100%, 100% 100%, 85% 0);
-    z-index: 1;
-    animation: bg-hat 2.4s ease-in-out infinite;
+@media (max-width: 420px) {
+    .bg-hud { grid-template-columns: auto 1fr; gap: 10px; padding: 10px; }
+    .bg-latest { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 12px; }
+    .bg-latest .bg-label { margin: 0; }
+    .bg-ball.is-big { width: 56px; height: 56px; font-size: 1.25rem; }
+    .bg-gauge { width: 80px; height: 80px; }
+    .bg-card-frame { padding: 5px; border-radius: 10px; }
+    .bg-lines { inset: 5px; width: calc(100% - 10px); height: calc(100% - 10px); }
 }
-.bg-free-hat::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 22%; background: #fff; }
-.bg-free-hat::before { content: ""; position: absolute; right: 6%; top: 0; width: 18%; aspect-ratio: 1; border-radius: 50%; background: #fff; }
-@keyframes bg-hat { 50% { transform: translateX(-30%) rotate(4deg); } }
-
-/* タイル */
-.game-tile-art.is-bingo { background: radial-gradient(circle at 30% 20%, #12324a, #050b18 70%); }
-.bgt-grid i.on { background: linear-gradient(135deg, #d4213d, #ff4b5c); box-shadow: 0 0 8px #ff4b5c; }
-.bgt-grid i.on:nth-child(even) { background: linear-gradient(135deg, #1fae6a, #3dffa0); box-shadow: 0 0 8px #3dffa0; }
-.bgt-ball { color: #fff; font-size: clamp(0.9rem, 4vw, 1.3rem); background: radial-gradient(circle at 32% 28%, #fff 0 10%, #ff4b5c 40%, #7a0d18 100%); box-shadow: 0 0 18px rgba(255, 75, 92, 0.7), inset -4px -6px 10px rgba(60, 0, 0, 0.45); }
-.bgt-ball b { font-weight: 400; }
-.bgt-hat {
-    position: absolute;
-    right: 14%;
-    bottom: 34%;
-    width: 16%;
-    height: 14%;
-    background: linear-gradient(160deg, #ff4b5c, #a3101f);
-    clip-path: polygon(0 100%, 100% 100%, 85% 0);
-    transform: rotate(18deg);
-    animation: bgt-bounce 2.2s cubic-bezier(.3, 1.6, .5, 1) infinite;
+@media (prefers-reduced-motion: reduce) {
+    .bg-room *, .bg-room *::before, .bg-room *::after, .bg-stage * { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+    .bg-lines line { stroke-dashoffset: 0; }
 }
 
 
 /* =================================================================
    ビンゴの演出 (62.1〜。要素ごとに予想しない動き)。中身は game-bingo.js
+   62.2 で色と書体をサイトのもの (真鍮・ラム赤・ランタン / Pirata One) にそろえた
    ================================================================= */
 
 /* 開いたとき: 望遠鏡のレンズが開き、BINGO の文字が砲弾になって落ちてくる */
@@ -8674,14 +8593,13 @@ body[data-casino-view="bingo"] main { margin-top: 12px; }
     70% { transform: translateY(8px) scale(1.25, 0.8) rotate(0); opacity: 1; filter: none; }
     100% { transform: none; }
 }
-.bg-room.is-intro .bg-hud, .bg-room.is-intro .bg-stats, .bg-room.is-intro .bg-card-wrap { animation: bg-rise 0.8s cubic-bezier(.2, 1.3, .3, 1) both; }
+.bg-room.is-intro .bg-hud, .bg-room.is-intro .bg-stats-box, .bg-room.is-intro .bg-card-wrap { animation: bg-rise 0.8s cubic-bezier(.2, 1.3, .3, 1) both; }
 .bg-room.is-intro .bg-hud { animation-delay: 1.1s; }
-.bg-room.is-intro .bg-stats { animation-delay: 1.25s; }
+.bg-room.is-intro .bg-stats-box { animation-delay: 1.25s; }
 .bg-room.is-intro .bg-card-wrap { animation-delay: 1.4s; }
 @keyframes bg-rise { from { opacity: 0; transform: translateY(40px) scale(0.94); } }
 
 /* 見出しの文字を押すと撃つ */
-.bg-title span { cursor: pointer; }
 .bg-title span.is-fire { animation: bg-fire 0.6s cubic-bezier(.2, 1.6, .4, 1) both !important; }
 @keyframes bg-fire {
     0% { transform: none; }
@@ -8706,13 +8624,13 @@ body[data-bg-tense="8"] .bg-room.is-tense, body[data-bg-tense="9"] .bg-room.is-t
 }
 .bg-countdown.hidden { display: none; }
 .bg-countdown span {
-    font: 400 clamp(9rem, 50vw, 22rem)/1 "Pirata One", "Orbitron", serif;
+    font: 400 clamp(9rem, 50vw, 22rem)/1 var(--font-display);
     color: transparent;
     -webkit-text-stroke: 3px rgba(255, 215, 106, 0.9);
     text-shadow: 0 0 40px rgba(255, 190, 70, 0.6);
     animation: bg-count 1s cubic-bezier(.2, 1.4, .4, 1) both;
 }
-.bg-countdown span.is-hot { -webkit-text-stroke-color: #ff4b5c; text-shadow: 0 0 60px #ff1f3d; color: rgba(255, 75, 92, 0.25); }
+.bg-countdown span.is-hot { -webkit-text-stroke-color: var(--rum-light); text-shadow: 0 0 60px var(--rum-light); color: rgba(255, 75, 92, 0.25); }
 @keyframes bg-count {
     0% { transform: scale(2.6) rotate(-12deg); opacity: 0; filter: blur(10px); }
     30% { transform: scale(1) rotate(0); opacity: 1; filter: none; }
@@ -8724,19 +8642,19 @@ body[data-bg-tense="8"] .bg-room.is-tense, body[data-bg-tense="9"] .bg-room.is-t
 .bg-stage-scene i { position: absolute; display: block; }
 .bg-stage-big.is-scene {
     top: 14%;
-    font-family: "Pirata One", var(--bg-display);
+    font-family: var(--font-display);
     font-weight: 400;
-    color: #ffd76a;
-    text-shadow: 0 0 30px #ff9f1c, 0 6px 0 #5a0d16;
+    color: var(--brass-light);
+    text-shadow: 0 0 30px var(--lantern), 0 6px 0 var(--rum-dark);
     animation: bg-scene-label 1.5s cubic-bezier(.2, 1.6, .4, 1) both;
 }
 @keyframes bg-scene-label { 0% { transform: scale(0.2) rotate(-20deg); opacity: 0; } 25% { transform: scale(1.15) rotate(4deg); opacity: 1; } 80% { opacity: 1; } 100% { transform: scale(1.6); opacity: 0; } }
 
 /* 大砲 */
 .bgs-cannon { position: absolute; left: -10%; bottom: 14%; width: 46vw; max-width: 300px; aspect-ratio: 2 / 1; animation: bgs-cannon-in 0.5s ease-out both, bgs-recoil 0.35s ease-out 1.05s both; }
-.bgs-barrel { left: 0; top: 18%; width: 92%; height: 42%; border-radius: 10px 40% 40% 10px; background: linear-gradient(180deg, #555, #1b1b1b 60%, #000); transform: rotate(-22deg); transform-origin: 10% 50%; box-shadow: inset 0 0 0 3px #b07a1e; }
+.bgs-barrel { left: 0; top: 18%; width: 92%; height: 42%; border-radius: 10px 40% 40% 10px; background: linear-gradient(180deg, #555, #1b1b1b 60%, #000); transform: rotate(-22deg); transform-origin: 10% 50%; box-shadow: inset 0 0 0 3px var(--brass); }
 .bgs-wheel { left: 14%; bottom: 0; width: 34%; aspect-ratio: 1; border-radius: 50%; background: repeating-conic-gradient(#6b3d14 0 20deg, #3d200a 20deg 40deg); border: 4px solid #2a1606; }
-.bgs-flash { right: 0; top: -40%; width: 46%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #fff, #ffd76a 30%, #ff5a00 55%, transparent 70%); opacity: 0; animation: bgs-flash 0.5s ease-out 1.05s both; }
+.bgs-flash { right: 0; top: -40%; width: 46%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #fff, var(--brass-light) 30%, #ff5a00 55%, transparent 70%); opacity: 0; animation: bgs-flash 0.5s ease-out 1.05s both; }
 .bgs-smoke i { left: 30%; bottom: 40%; width: 30vw; max-width: 200px; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(220, 220, 230, 0.7), transparent 65%); opacity: 0; animation: bgs-smoke 1.6s ease-out 1.1s both; }
 .bgs-smoke i:nth-child(2) { left: 40%; animation-delay: 1.2s; }
 .bgs-smoke i:nth-child(3) { left: 20%; bottom: 50%; animation-delay: 1.3s; }
@@ -8760,7 +8678,7 @@ body[data-bg-tense="8"] .bg-room.is-tense, body[data-bg-tense="9"] .bg-room.is-t
     border-radius: 50% 50% 0 0 / 30% 30% 0 0;
     background:
         radial-gradient(circle at 70% 20%, rgba(255, 200, 220, 0.6) 0 6%, transparent 7%) 0 0 / 100% 12%,
-        linear-gradient(90deg, #3a0f4f, #8b2a8f 50%, #3a0f4f);
+        linear-gradient(90deg, var(--rum-dark), var(--rum-light) 50%, var(--rum-dark));
     transform-origin: 50% 100%;
     animation: bgs-tentacle 1.5s cubic-bezier(.3, 1.3, .5, 1) both, bgs-sway 1.4s ease-in-out 1.2s infinite alternate;
 }
@@ -8791,9 +8709,9 @@ body[data-bg-tense="8"] .bg-room.is-tense, body[data-bg-tense="9"] .bg-room.is-t
 @keyframes bgs-rays { to { opacity: 1; } }
 @keyframes bgs-spin { to { rotate: 360deg; } }
 .bgs-chest { position: absolute; left: 50%; bottom: 10%; width: min(52vw, 260px); aspect-ratio: 1.4; transform: translateX(-50%); perspective: 600px; animation: bgs-chest-shake 0.6s ease-in-out both; }
-.bgs-box { left: 0; right: 0; bottom: 0; height: 58%; border-radius: 6px; background: repeating-linear-gradient(90deg, #6b3d14 0 18px, #5a3210 18px 20px); box-shadow: inset 0 0 0 5px #c8871e, inset 0 -8px 0 #3d200a; }
-.bgs-lid { left: 0; right: 0; top: 0; height: 46%; border-radius: 50% 50% 6px 6px / 70% 70% 6px 6px; background: linear-gradient(180deg, #7a4a1c, #5a3210); box-shadow: inset 0 0 0 5px #c8871e; transform-origin: 50% 100%; animation: bgs-lid 0.7s cubic-bezier(.3, 1.6, .5, 1) 0.6s both; }
-.bgs-lock { left: 44%; top: 38%; width: 12%; height: 22%; border-radius: 4px; background: linear-gradient(#ffe7a0, #b07a1e); }
+.bgs-box { left: 0; right: 0; bottom: 0; height: 58%; border-radius: 6px; background: repeating-linear-gradient(90deg, #6b3d14 0 18px, #5a3210 18px 20px); box-shadow: inset 0 0 0 5px var(--brass), inset 0 -8px 0 #3d200a; }
+.bgs-lid { left: 0; right: 0; top: 0; height: 46%; border-radius: 50% 50% 6px 6px / 70% 70% 6px 6px; background: linear-gradient(180deg, #7a4a1c, #5a3210); box-shadow: inset 0 0 0 5px var(--brass); transform-origin: 50% 100%; animation: bgs-lid 0.7s cubic-bezier(.3, 1.6, .5, 1) 0.6s both; }
+.bgs-lock { left: 44%; top: 38%; width: 12%; height: 22%; border-radius: 4px; background: linear-gradient(var(--brass-pale), var(--brass)); }
 @keyframes bgs-chest-shake { 20%, 60% { transform: translateX(-52%) rotate(-3deg); } 40%, 80% { transform: translateX(-48%) rotate(3deg); } }
 @keyframes bgs-lid { to { transform: rotateX(115deg) translateY(-6px); } }
 @keyframes bg-ball-chest {
@@ -8804,13 +8722,13 @@ body[data-bg-tense="8"] .bg-room.is-tense, body[data-bg-tense="9"] .bg-room.is-t
 
 /* プレゼント */
 .bgs-gift { position: absolute; left: 50%; top: 46%; width: min(44vw, 220px); aspect-ratio: 1; margin: calc(min(44vw, 220px) / -2); animation: bgs-gift-shake 1s ease-in-out both; }
-.bgs-side { inset: 0; background: linear-gradient(135deg, #d4213d, #8a0f22); box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.15); animation: bgs-burst 0.6s cubic-bezier(.2, .8, .3, 1) 1s both; }
+.bgs-side { inset: 0; background: linear-gradient(135deg, var(--rum), var(--rum-dark)); box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.15); animation: bgs-burst 0.6s cubic-bezier(.2, .8, .3, 1) 1s both; }
 .bgs-side.a { clip-path: polygon(0 0, 50% 50%, 0 100%); --x: -60vw; --y: 0; --r: -200deg; }
 .bgs-side.b { clip-path: polygon(0 0, 100% 0, 50% 50%); --x: 0; --y: -60vh; --r: 160deg; }
 .bgs-side.c { clip-path: polygon(100% 0, 100% 100%, 50% 50%); --x: 60vw; --y: 0; --r: 220deg; }
 .bgs-side.d { clip-path: polygon(0 100%, 50% 50%, 100% 100%); --x: 0; --y: 60vh; --r: -160deg; }
-.bgs-ribbon { inset: 0; background: linear-gradient(90deg, transparent 43%, #ffd76a 43% 57%, transparent 57%), linear-gradient(0deg, transparent 43%, #ffd76a 43% 57%, transparent 57%); animation: bgs-pop-out 0.4s ease-in 1s both; }
-.bgs-bow { left: 30%; top: -18%; width: 40%; height: 30%; border-radius: 50%; border: 8px solid #ffd76a; border-bottom-color: transparent; animation: bgs-bow 0.8s ease-in 1s both; }
+.bgs-ribbon { inset: 0; background: linear-gradient(90deg, transparent 43%, var(--brass-light) 43% 57%, transparent 57%), linear-gradient(0deg, transparent 43%, var(--brass-light) 43% 57%, transparent 57%); animation: bgs-pop-out 0.4s ease-in 1s both; }
+.bgs-bow { left: 30%; top: -18%; width: 40%; height: 30%; border-radius: 50%; border: 8px solid var(--brass-light); border-bottom-color: transparent; animation: bgs-bow 0.8s ease-in 1s both; }
 @keyframes bgs-gift-shake { 0%, 100% { transform: none; } 15% { transform: rotate(-10deg) scale(1.05); } 30% { transform: rotate(10deg); } 45% { transform: rotate(-14deg) scale(1.1); } 60% { transform: rotate(14deg); } 75% { transform: scale(1.25); } }
 @keyframes bgs-burst { to { transform: translate(var(--x), var(--y)) rotate(var(--r)); opacity: 0; } }
 @keyframes bgs-pop-out { to { opacity: 0; transform: scale(1.6); } }
@@ -8827,7 +8745,7 @@ body[data-bg-tense="8"] .bg-room.is-tense, body[data-bg-tense="9"] .bg-room.is-t
 .bgs-glass { left: 0; top: 10px; width: 75%; height: 50px; border-radius: 22px; background: linear-gradient(180deg, rgba(120, 220, 170, 0.6), rgba(20, 120, 80, 0.75)); box-shadow: inset 0 6px 0 rgba(255, 255, 255, 0.3); }
 .bgs-glass::after { content: ""; position: absolute; right: -24%; top: 14px; width: 30%; height: 22px; border-radius: 6px; background: rgba(60, 170, 120, 0.7); }
 .bgs-cork { right: 0; top: 23px; width: 12%; height: 24px; border-radius: 4px; background: #b57a3a; animation: bgs-cork 0.5s cubic-bezier(.3, 0, .7, 1) 1.05s both; }
-.bgs-scroll { left: 14%; top: 22px; width: 44%; height: 26px; border-radius: 4px; background: #f3e2b8; }
+.bgs-scroll { left: 14%; top: 22px; width: 44%; height: 26px; border-radius: 4px; background: var(--parchment); }
 @keyframes bgs-float { 0% { transform: translateX(60vw) rotate(10deg); } 70% { transform: translateX(-50%) rotate(-8deg); } 85% { transform: translateX(-50%) rotate(6deg); } 100% { transform: translateX(-50%) rotate(-4deg); } }
 @keyframes bgs-cork { to { transform: translate(40vw, -60vh) rotate(720deg); } }
 @keyframes bg-ball-bottle {
@@ -8838,8 +8756,8 @@ body[data-bg-tense="8"] .bg-room.is-tense, body[data-bg-tense="9"] .bg-room.is-t
 
 /* フェイント: 一度止まった数が化ける */
 .bg-stage.is-fake .bg-stage-ball { animation: bg-ball-lock 0.55s cubic-bezier(.2, 2, .4, 1) both; }
-.bg-stage.is-glitch .bg-stage-ball { animation: bg-glitch-ball 0.12s steps(2) infinite; filter: hue-rotate(160deg) saturate(3); }
-.bg-stage.is-glitch .bg-stage-caption { opacity: 1; transform: none; color: #ff4b5c; font-size: clamp(1.6rem, 8vw, 2.6rem); text-shadow: 3px 0 #00e5ff, -3px 0 #ff00c8; }
+.bg-stage.is-glitch .bg-stage-ball { animation: bg-glitch-ball 0.12s steps(2) infinite; filter: sepia(0.8) saturate(2.4) hue-rotate(-20deg); }
+.bg-stage.is-glitch .bg-stage-caption { opacity: 1; transform: none; color: var(--rum-light); font-size: clamp(1.6rem, 8vw, 2.6rem); text-shadow: 3px 0 var(--brass), -3px 0 var(--rum-dark); }
 @keyframes bg-glitch-ball { 0% { transform: translate(-6px, 3px) skewX(10deg); clip-path: inset(10% 0 40% 0); } 100% { transform: translate(6px, -3px) skewX(-10deg); clip-path: inset(50% 0 5% 0); } }
 
 /* 当たった球がマスへ飛ぶ・金貨 */
@@ -8852,7 +8770,7 @@ body[data-bg-tense="8"] .bg-room.is-tense, body[data-bg-tense="9"] .bg-room.is-t
     width: 14px;
     height: 14px;
     border-radius: 50%;
-    background: radial-gradient(circle at 35% 30%, #fff7c8, #ffd76a 40%, #b07a1e 90%);
+    background: radial-gradient(circle at 35% 30%, #fff7c8, var(--brass-light) 40%, var(--brass) 90%);
     box-shadow: 0 0 8px rgba(255, 200, 80, 0.8), inset 0 0 0 2px rgba(150, 90, 10, 0.6);
     pointer-events: none;
 }
@@ -8874,7 +8792,7 @@ body[data-bg-tense="8"] .bg-room.is-tense, body[data-bg-tense="9"] .bg-room.is-t
     position: absolute;
     inset: -30%;
     border-radius: 50%;
-    border: 2px dashed rgba(255, 140, 160, 0.9);
+    border: 2px dashed var(--rum-light);
     animation: bg-target 3s linear infinite;
     pointer-events: none;
 }
@@ -8887,10 +8805,10 @@ body[data-bg-tense="8"] .bg-room.is-tense, body[data-bg-tense="9"] .bg-room.is-t
     left: 50%;
     transform: translateX(-50%) rotate(-6deg);
     padding: 2px 4px;
-    font: 400 0.5rem/1 "Pirata One", serif;
+    font: 400 0.5rem/1 var(--font-display);
     letter-spacing: 0.08em;
     color: #3b1600;
-    background: #f3e2b8;
+    background: var(--parchment);
     border: 1px solid #7a3e0a;
     white-space: nowrap;
     animation: bg-wanted 0.5s cubic-bezier(.2, 2, .4, 1) both;
@@ -8904,13 +8822,13 @@ body[data-bg-tense="8"] .bg-room.is-tense, body[data-bg-tense="9"] .bg-room.is-t
     40% { transform: rotateX(-90deg) scale(1.3); filter: brightness(3); }
     100% { transform: none; filter: brightness(1.3); }
 }
-.bg-card-frame.is-spin { animation: bg-card-spin 1s cubic-bezier(.6, 0, .3, 1) both, bg-frame-spin 8s linear infinite; }
+.bg-card-frame.is-spin { animation: bg-card-spin 1s cubic-bezier(.6, 0, .3, 1) both; }
 @keyframes bg-card-spin { 0% { transform: perspective(900px) rotateY(0) scale(1); } 50% { transform: perspective(900px) rotateY(180deg) scale(0.85); } 100% { transform: perspective(900px) rotateY(360deg) scale(1); } }
 .bgs-flag { position: absolute; left: 50%; top: 4%; width: 120px; height: 140px; transform: translateX(-50%); animation: bg-rise 0.8s cubic-bezier(.2, 1.4, .3, 1) 0.3s both; }
 .bgs-flag::before { content: ""; position: absolute; left: 0; top: 0; width: 4px; height: 100%; background: #c8a46a; }
 .bgs-flag i { left: 4px; top: 4px; width: 100px; height: 64px; background: #111 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 64'%3E%3Ctext x='50' y='46' font-size='40' text-anchor='middle' fill='white'%3E%E2%98%A0%3C/text%3E%3C/svg%3E") center / contain no-repeat; transform-origin: 0 50%; animation: bg-flag 0.6s ease-in-out infinite alternate; }
 @keyframes bg-flag { from { transform: skewY(4deg) scaleX(0.95); } to { transform: skewY(-4deg) scaleX(1); } }
-.bg-stage-reward { display: inline-block; margin-top: 10px; font: 400 clamp(2.4rem, 13vw, 4.4rem)/1 "Pirata One", var(--bg-display); color: #ffd76a; text-shadow: 0 0 24px #ff9f1c, 0 4px 0 #5a0d16; animation: bg-reward 1s cubic-bezier(.2, 2, .4, 1) 0.8s both; }
+.bg-stage-reward { display: inline-block; margin-top: 10px; font: 400 clamp(2.4rem, 13vw, 4.4rem)/1 var(--font-display); color: var(--brass-light); text-shadow: 0 0 24px var(--lantern), 0 4px 0 var(--rum-dark); animation: bg-reward 1s cubic-bezier(.2, 2, .4, 1) 0.8s both; }
 @keyframes bg-reward { from { transform: scale(0) rotate(-30deg); } }
 
 /* 汽笛つきの知らせ (ほかの人のビンゴなど) */
@@ -8923,18 +8841,18 @@ body[data-bg-tense="8"] .bg-room.is-tense, body[data-bg-tense="9"] .bg-room.is-t
     align-items: center;
     gap: 12px;
     padding: 12px 18px;
-    border-radius: 999px;
-    color: #fff;
+    border-radius: var(--radius-md);
+    color: var(--brass-pale);
     font-size: 0.9rem;
-    background: linear-gradient(90deg, #12324a, #1f0a1a);
-    border: 1px solid #ffd76a;
+    background: linear-gradient(180deg, var(--timber), var(--pitch-light));
+    border: 1px solid var(--brass-light);
     box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5), 0 0 20px rgba(255, 215, 106, 0.4);
     transform: translateX(-50%);
     animation: bg-toast 4.6s cubic-bezier(.2, 1.4, .3, 1) both;
     pointer-events: none;
     white-space: nowrap;
 }
-.bg-toast b { font: 400 1.4rem/1 "Pirata One", serif; color: #ffd76a; }
+.bg-toast b { font: 400 1.4rem/1 var(--font-display); color: var(--brass-light); }
 @keyframes bg-toast { 0% { transform: translate(-50%, 160%) rotate(-4deg); } 10%, 85% { transform: translate(-50%, 0) rotate(0); } 100% { transform: translate(-50%, 160%); } }
 
 /* トナカイに引かれた海賊船が空を横切る (押すと金貨を落とす) */
@@ -8968,16 +8886,16 @@ body[data-bg-tense="8"] .bg-room.is-tense, body[data-bg-tense="9"] .bg-room.is-t
 /* ドクロを押すと笑う・5回で雪が金貨に */
 .bg-cell.is-free.is-laugh .bg-free-star { animation: bg-laugh-skull 0.5s steps(4) both; }
 @keyframes bg-laugh-skull { 25% { transform: translateY(-4px) rotate(-10deg) scale(1.2); } 50% { transform: translateY(0) rotate(8deg); } 75% { transform: translateY(-3px) rotate(-6deg) scale(1.15); } }
-.bg-laugh { position: fixed; z-index: 1003; transform: translate(-50%, -100%); font: 400 1.4rem/1 "Pirata One", serif; color: #ffd76a; text-shadow: 0 2px 0 #5a0d16; pointer-events: none; animation: bg-laugh 1s ease-out both; }
+.bg-laugh { position: fixed; z-index: 1003; transform: translate(-50%, -100%); font: 400 1.4rem/1 var(--font-display); color: var(--brass-light); text-shadow: 0 2px 0 var(--rum-dark); pointer-events: none; animation: bg-laugh 1s ease-out both; }
 @keyframes bg-laugh { from { opacity: 1; transform: translate(-50%, -60%) scale(0.5); } to { opacity: 0; transform: translate(-50%, -260%) scale(1.4) rotate(-10deg); } }
-.bg-room.is-gold .bg-aurora span { background: #ffd76a !important; }
-.bg-room.is-gold .bg-title span { filter: drop-shadow(0 0 30px #ffd76a) brightness(1.3); }
+.bg-room.is-gold .bg-aurora span { background: var(--brass-light) !important; }
+.bg-room.is-gold .bg-title span { filter: drop-shadow(0 0 30px var(--brass-light)) brightness(1.3); }
 
 /* 抽選マップの波紋・押したマスの数 */
 .bg-map.is-ripple span { animation: bg-ripple 0.7s ease-out both; animation-delay: calc(var(--rd, 0) * 45ms); }
-@keyframes bg-ripple { 40% { transform: scale(1.5); filter: brightness(2.2); box-shadow: 0 0 10px #ffd76a; } }
+@keyframes bg-ripple { 40% { transform: scale(1.5); filter: brightness(2.2); box-shadow: 0 0 10px var(--brass-light); } }
 .bg-map span.is-ping { animation: bg-ping 1.2s ease-out both; z-index: 2; }
-@keyframes bg-ping { 0%, 60% { transform: scale(2.2); box-shadow: 0 0 0 3px #fff, 0 0 20px #ffd76a; } 100% { transform: none; } }
+@keyframes bg-ping { 0%, 60% { transform: scale(2.2); box-shadow: 0 0 0 3px var(--ink), 0 0 20px var(--brass-light); } 100% { transform: none; } }
 
 /* 履歴の球は波のようにゆれる・最新の球は弾む・数字が回る */
 .bg-rail .bg-ball:not(.is-new) { animation: bg-bob 3s ease-in-out infinite; animation-delay: calc(var(--k, 0) * -0.18s); }
@@ -8985,9 +8903,7 @@ body[data-bg-tense="8"] .bg-room.is-tense, body[data-bg-tense="9"] .bg-room.is-t
 .bg-ball.is-big.is-pop { animation: bg-big-pop 0.8s cubic-bezier(.2, 2, .4, 1) both, bg-ball-idle 3s ease-in-out 0.8s infinite; }
 @keyframes bg-big-pop { 0% { transform: scale(0) rotate(-180deg); } 100% { transform: none; } }
 .is-roll { display: inline-block; animation: bg-roll 0.7s cubic-bezier(.2, 1.6, .4, 1); }
-@keyframes bg-roll { 30% { transform: translateY(-6px) scale(1.3); color: #ffd76a; text-shadow: 0 0 12px #ffd76a; } }
-.bg-earned { margin: 4px 0 0 !important; font: 400 0.95rem/1 "Pirata One", serif; color: #ffd76a; }
-.bg-earned:empty { display: none; }
+@keyframes bg-roll { 30% { transform: translateY(-6px) scale(1.3); color: var(--brass); } }
 
 body.bg-shake-2 #bingo-view { animation: bg-shake 0.6s cubic-bezier(.36, .07, .19, .97) both, bg-shake-zoom 0.6s ease-out both; }
 @keyframes bg-shake-zoom { 20% { scale: 1.02; filter: brightness(1.3); } }

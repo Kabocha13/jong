@@ -3,6 +3,7 @@
 //   カードは 10×10。1〜300 からその人だけの 96個を被りなしで並べ、真ん中の 2×2 (4マス) はフリー (はじめから開いている)。
 //   カードは最初に開いたときに1回だけ作り、そのあと作り直さない (ビンゴしても誰のカードもリセットしない)。
 //   抽選は 1〜300 から被りなしで、12/23 23:59 (JST) までに合わせて 150個。
+//   自動抽選は 9:00〜24:00 (JST) だけ (62.2〜)。その時間だけを数えて、
 //   次の抽選の時刻 = 最後の抽選 + (締め切り − 最後の抽選) ÷ 残りの個数。マスターが引いたときも最後の抽選になるので、
 //   そのたびに残りの間隔が計算し直される (マスターが引いたぶん、自動の間隔が広がる)。
 //   ラインは横10・縦10・斜め2 の 22本。1本そろうごとにレート +1,000 (62.1〜。払うのは index.js)。
@@ -53,20 +54,48 @@ export function emptyBingoState(nowMs) {
   return { startAt: new Date(nowMs).toISOString(), draws: [], lastDrawAt: new Date(nowMs).toISOString(), leaderboard: [], players: 0, seq: 0 };
 }
 
-/** 次の自動抽選の時刻 (ms)。もう引き終えていれば null */
+// 自動抽選をする時間帯 (JST)。9:00〜24:00 (62.2〜)。それ以外の時間は時計を止めて数える
+export const BINGO_ACTIVE_START_HOUR = 9;
+export const BINGO_ACTIVE_END_HOUR = 24;
+const HOUR_MS = 3600000;
+const DAY_MS = 24 * HOUR_MS;
+const JST_OFFSET_MS = 9 * HOUR_MS;
+const ACTIVE_DAY_MS = (BINGO_ACTIVE_END_HOUR - BINGO_ACTIVE_START_HOUR) * HOUR_MS;
+
+/** ms までに過ぎた「抽選をする時間帯」の長さ (JST の日ごとに 9:00〜24:00 だけを足す) */
+export function bingoActiveMs(ms) {
+  const local = ms + JST_OFFSET_MS;
+  const day = Math.floor(local / DAY_MS);
+  const inDay = local - day * DAY_MS;
+  return day * ACTIVE_DAY_MS + Math.min(ACTIVE_DAY_MS, Math.max(0, inDay - BINGO_ACTIVE_START_HOUR * HOUR_MS));
+}
+
+/** bingoActiveMs の逆。時間帯の中の時刻 (ms) を返す */
+export function bingoFromActiveMs(active) {
+  const day = Math.floor(active / ACTIVE_DAY_MS);
+  const rest = active - day * ACTIVE_DAY_MS;
+  return day * DAY_MS + BINGO_ACTIVE_START_HOUR * HOUR_MS + rest - JST_OFFSET_MS;
+}
+
+/**
+ * 次の自動抽選の時刻 (ms)。もう引き終えていれば null。
+ * 9:00〜24:00 (JST) の時間だけを数えて「締め切りまでの時間 ÷ 残りの球」を足すので、夜中〜朝 9:00 には引かない
+ */
 export function bingoNextDrawMs(state) {
   const remaining = BINGO_TARGET - (state.draws || []).length;
   if (remaining <= 0) return null;
   const base = Date.parse(state.lastDrawAt || state.startAt);
   if (!(base < BINGO_DEADLINE)) return base;
-  return Math.round(base + (BINGO_DEADLINE - base) / remaining);
+  const from = bingoActiveMs(base);
+  const step = (bingoActiveMs(BINGO_DEADLINE) - from) / remaining;
+  return Math.min(BINGO_DEADLINE, Math.round(bingoFromActiveMs(from + step)));
 }
 
-/** いまの自動抽選の間隔 (ms) */
+/** いまの自動抽選の間隔 (ms。9:00〜24:00 の時間だけを数えた長さ) */
 export function bingoIntervalMs(state) {
   const next = bingoNextDrawMs(state);
   if (next === null) return null;
-  return Math.max(0, next - Date.parse(state.lastDrawAt || state.startAt));
+  return Math.max(0, bingoActiveMs(next) - bingoActiveMs(Date.parse(state.lastDrawAt || state.startAt)));
 }
 
 function drawOne(state, atMs, by, randomInt) {
@@ -158,6 +187,7 @@ export function publicBingo(state, nowMs = Date.now()) {
     draws: state.draws || [],
     nextDrawAt: next === null ? null : new Date(next).toISOString(),
     intervalMs: bingoIntervalMs(state),
+    activeHours: [BINGO_ACTIVE_START_HOUR, BINGO_ACTIVE_END_HOUR],
     leaderboard: state.leaderboard || [],
     players: state.players || 0,
     closed: nowMs >= BINGO_CLOSE,

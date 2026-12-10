@@ -1383,7 +1383,7 @@ function renderBingoAdminStatus(bingo) {
     const masters = draws.filter(draw => draw.by === 'master').length;
     const interval = bingo.intervalMs ? `${Math.round(bingo.intervalMs / 60000).toLocaleString('ja-JP')}分ごと` : '—';
     const next = bingo.nextDrawAt ? new Date(bingo.nextDrawAt).toLocaleString('ja-JP') : '引き終えました';
-    BINGO_ADMIN_STATUS.textContent = `引いた球: ${draws.length} / ${bingo.target} (うちマスター ${masters}) / 最後: ${last ? `${last.n} (${new Date(last.at).toLocaleString('ja-JP')})` : 'まだ'} / 次の自動抽選: ${next} (いまの間隔 ${interval}) / 参加 ${bingo.players || 0}人`;
+    BINGO_ADMIN_STATUS.textContent = `引いた球: ${draws.length} / ${bingo.target} (うちマスター ${masters}) / 最後: ${last ? `${last.n} (${new Date(last.at).toLocaleString('ja-JP')})` : 'まだ'} / 次の自動抽選: ${next} (9:00〜24:00 のあいだ、いまの間隔 ${interval}) / 参加 ${bingo.players || 0}人`;
     if (BINGO_ADMIN_DRAW) BINGO_ADMIN_DRAW.disabled = draws.length >= bingo.target || Boolean(bingo.closed);
 }
 
