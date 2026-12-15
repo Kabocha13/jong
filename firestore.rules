@@ -116,6 +116,12 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // 英会話 (63.0〜) の人ごとの学習の記録 (レベル・解いている途中のテストの出題順・間違えた問題など)。
+    // 書き換えられるとレベルやレートを偽れ、読めると途中のテストの答えの並びがわかるので、Cloud Functions (english) だけに限る。
+    match /english_progress/{uid} {
+      allow read, write: if false;
+    }
+
     // 航海 (大海賊の航海日誌。2026/10/5〜12/21) のみんなで共有する分 (ジャックポット・最終秘宝・取り分の合計・直近の JP)。
     // 画面はこれを読んで JP を出す。書き込みは Cloud Functions (casino) だけ。
     match /voyage_public/{docId} {

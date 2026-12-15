@@ -143,6 +143,18 @@ import {
   newBingoCard,
   publicBingo
 } from './bingo.js';
+import {
+  ENGLISH_SOURCE,
+  EnglishError,
+  abandonEnglishSession,
+  answerEnglishQuestion,
+  englishStatusView,
+  ensureEnglishDaily,
+  finishEnglishLesson,
+  normalizeEnglishProgress,
+  startEnglishLesson,
+  startEnglishSession
+} from './english.js';
 
 const app = admin.initializeApp();
 const db = getFirestore(app, 'q-jong');
@@ -360,7 +372,8 @@ const RATE_CHART_EVENT_GAP_MS = 5000;   // 同じ source/reason でこれ以内�
 const signed = value => `${value >= 0 ? '+' : ''}${value}`;
 const RATE_CHART_MERGED_SOURCES = new Map([
   [UNDERGROUND_WORK_SOURCE, (count, delta) => `船底の仕分け (${signed(delta)})`],
-  ['underground_chinchiro', (count, delta) => `船底チンチロ ${count}勝 (${signed(delta)})`]
+  ['underground_chinchiro', (count, delta) => `船底チンチロ ${count}勝 (${signed(delta)})`],
+  [ENGLISH_SOURCE, (count, delta) => `英会話 (${signed(delta)})`]
 ]);
 
 /** カジノの同じ回の出来事の理由。1人ならその人の増減ログの理由、2人以上なら「ブラックジャック (3人)」 */
@@ -2139,6 +2152,118 @@ export const underground = onRequest({ region: 'asia-northeast1' }, async (req, 
     }
     console.error(error);
     res.status(500).json({ status: 'error', message: `船底の処理に失敗しました: ${error.message}` });
+  }
+});
+
+// -----------------------------------------------------------------
+// 英会話 (63.0〜)
+//   ルールと計算は english.js。学習の記録は english_progress/{uid} (Cloud Functions だけが読み書きする)。
+//   1回の操作ごとに、記録と本人のレートを1つのトランザクションで読んで書く。
+//   通常テストの正解 +50・今日のおすすめのクリア +500 は、増減ログ (source 'english') を1件ずつ残す。
+//   レート推移グラフは、テスト・試験を解き終えたときと、おすすめをクリアしたときに作り直す
+//   (解いている途中の +50 はグラフの「英会話 (+N)」に続けてまとめる)。
+// -----------------------------------------------------------------
+const ENGLISH_PROGRESS = 'english_progress';
+
+function englishRef(uid) {
+  return db.collection(ENGLISH_PROGRESS).doc(uid);
+}
+
+/**
+ * 英会話の1回の操作。step(progress, ctx) が progress を書き換え、{ rewards, rebuild, payload } を返す。
+ * rewards ([{ delta, reason }]) はそのままレートに足し、1件ずつ増減ログに残す
+ */
+async function runEnglish(uid, username, step) {
+  const result = await db.runTransaction(async transaction => {
+    const [progressDoc, playerSnapshot] = await Promise.all([
+      transaction.get(englishRef(uid)),
+      transaction.get(playerQuery(username))
+    ]);
+    if (playerSnapshot.empty) throw new EnglishError(404, 'プレイヤーが見つかりません。');
+    const playerDoc = playerSnapshot.docs[0];
+    const beforeScore = normalizeRate(playerDoc.data().score);
+    const nowMs = Date.now();
+    const progress = normalizeEnglishProgress(progressDoc.exists ? progressDoc.data() : null, username, nowMs);
+    const dailyMade = ensureEnglishDaily(progress, { uid, nowMs });
+    const out = step(progress, { nowMs, random: casinoRandom }) || {};
+    const rewards = out.rewards || [];
+    let score = beforeScore;
+    rewards.forEach((reward, index) => {
+      const at = new Date(nowMs + index).toISOString();
+      const historyId = rateHistoryDocId(username, at);
+      transaction.set(db.collection('point_history').doc(historyId), {
+        id: historyId,
+        player: username,
+        beforeScore: score,
+        afterScore: score + reward.delta,
+        delta: reward.delta,
+        source: ENGLISH_SOURCE,
+        reason: reward.reason,
+        actor: username,
+        createdAt: at
+      });
+      score += reward.delta;
+    });
+    if (score !== beforeScore) transaction.update(playerDoc.ref, { score });
+    if (out.write !== false || dailyMade || rewards.length) {
+      transaction.set(englishRef(uid), { ...progress, updatedAt: new Date(nowMs).toISOString() });
+    }
+    return { progress, score, nowMs, payload: out.payload || {}, rebuild: Boolean(out.rebuild) && score !== beforeScore };
+  });
+  if (result.rebuild) await rebuildRateChartQuietly(ENGLISH_SOURCE);
+  return {
+    ...englishStatusView(result.progress, { nowMs: result.nowMs, score: result.score, username }),
+    ...result.payload
+  };
+}
+
+const ENGLISH_ACTIONS = {
+  status: () => ({}),
+  start: (progress, ctx, body) => startEnglishSession(progress, { ...ctx, mode: String(body.mode || 'test'), count: body.count }),
+  answer: (progress, ctx, body) => answerEnglishQuestion(progress, { ...ctx, body }),
+  abandon: (progress, ctx, body) => abandonEnglishSession(progress, { ...ctx, body }),
+  lessonStart: (progress, ctx, body) => startEnglishLesson(progress, { ...ctx, body }),
+  lessonDone: (progress, ctx, body) => finishEnglishLesson(progress, { ...ctx, body })
+};
+
+export const english = onRequest({ region: 'asia-northeast1' }, async (req, res) => {
+  setCors(req, res);
+  if (req.method === 'OPTIONS') {
+    res.status(204).send('');
+    return;
+  }
+  if (req.method !== 'POST') {
+    res.status(405).json({ status: 'error', message: 'Method Not Allowed' });
+    return;
+  }
+  try {
+    const decoded = await getVerifiedAuthToken(req);
+    const username = decoded && decoded.username;
+    if (!username) {
+      res.status(401).json({ status: 'error', message: 'ログインが必要です。マイページでログインし直してください。' });
+      return;
+    }
+    if (RATE_EXCLUDED_PLAYERS.has(username)) {
+      res.status(403).json({ status: 'error', message: 'このアカウントは英会話を利用できません。' });
+      return;
+    }
+    const body = req.body || {};
+    const action = String(body.action || 'status');
+    if (!Object.hasOwn(ENGLISH_ACTIONS, action)) throw new EnglishError(400, '不明な操作です。');
+    const played = action !== 'status' ? recordPlayerPlay(username, '英会話') : null;
+    const payload = await runEnglish(decoded.uid, username, (progress, ctx) => {
+      const out = ENGLISH_ACTIONS[action](progress, ctx, body) || {};
+      return action === 'status' ? { ...out, write: false } : out;
+    });
+    await played;
+    res.status(200).json({ status: 'success', ...payload });
+  } catch (error) {
+    if (error instanceof EnglishError) {
+      res.status(error.status).json({ status: 'error', message: error.message });
+      return;
+    }
+    console.error(error);
+    res.status(500).json({ status: 'error', message: `英会話の処理に失敗しました: ${error.message}` });
   }
 });
 

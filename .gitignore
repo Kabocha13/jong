@@ -13,6 +13,8 @@ app/ios/App/App/GoogleService-Info.plist
 assets/js/adsense-config.js
 # 航海のルールの写し (functions/voyage.js から tools/copy-voyage-rules.mjs が Hosting の predeploy で作る)
 assets/js/voyage-rules.js
+# 英会話のレッスン台本の写し (functions/english-lessons.js から tools/copy-english-lessons.mjs が Hosting の predeploy で作る)
+assets/js/english-lessons.js
 
 # Firebase service account keys must stay local.
 *serviceAccount*.json
