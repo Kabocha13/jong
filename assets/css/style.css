@@ -83,7 +83,6 @@
     --img-treasure: url('../img/scene-treasure.webp');
     --img-jail:     url('../img/scene-jail.webp');
     --img-tavern:   url('../img/scene-tavern.webp');
-    --img-auction:  url('../img/scene-auction.webp');
     --img-parchment:url('../img/texture-parchment.webp');
     --img-wood:     url('../img/texture-wood.webp');
     --img-nav-home:   url('../img/nav-home.png');
@@ -488,7 +487,6 @@ main > h2::after,
 [data-scene="treasure"] { --scene-img: var(--img-treasure); --scene-fallback: linear-gradient(135deg, #6b4a12, #2a1d07 70%); }
 [data-scene="jail"]     { --scene-img: var(--img-jail);     --scene-fallback: linear-gradient(135deg, #2a2e33, #0d1013 70%); }
 [data-scene="tavern"]   { --scene-img: var(--img-tavern);   --scene-fallback: linear-gradient(135deg, #5a3618, #23120a 70%); }
-[data-scene="auction"]  { --scene-img: var(--img-auction);  --scene-fallback: linear-gradient(135deg, #563a2a, #1c120c 70%); }
 
 .info-box[data-scene] { padding-top: calc(clamp(70px, 16vw, 108px) + 14px); }
 

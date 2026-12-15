@@ -24,7 +24,7 @@ Android はアプリにせず、ブラウザ (とホーム画面に追加した 
 
 | プラグイン | 使っているところ |
 | --- | --- |
-| `@capacitor-firebase/messaging` (FirebaseMessaging) | 通知。マイページの「この端末で通知を受け取る」で許可をもらい、FCM のトークンを `push_tokens` に置く (`assets/js/mypage.js`)。通知をタップすると、通知に付いたページを開く (`assets/js/common.js`) |
+| `@capacitor-firebase/messaging` (FirebaseMessaging) | 通知。ホームの「🔔 通知」にある「この端末で通知を受け取る」で許可をもらい、FCM のトークンを `push_tokens` に置く (`assets/js/home-tools.js`)。通知をタップすると、通知に付いたページを開く (`assets/js/common.js`) |
 | `@capacitor/haptics` (Haptics) | スロットのジャックポットタイムの振動 (`assets/js/game-slot.js` の `buzz`)。ブラウザでは震わせない |
 
 `app/` は Web のホスティングに上げない (`firebase.json` の hosting の ignore に `app/**`)。

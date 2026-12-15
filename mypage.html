@@ -58,85 +58,6 @@
                 </div>
                 <button type="button" id="logout-button" class="action-button secondary-button mt-10">ログアウト</button>
             </div>
-
-            <details class="tool-box mypage-accordion" id="loan-section">
-                <summary><span>🏦 レートの貸し出し</span></summary>
-                <p class="instruction">
-                    レートを借りられます。借りた額がそのまま借金になり、借りたレートは通常のレートと同じように
-                    使えます (日次補正の対象)。<br>
-                    利息は <strong>1日で<span id="loan-interest-rate-text">5割</span></strong>。借金が残ったまま日付をまたぐと、
-                    毎日 0:05 の日次補正で残高が <strong>×<span id="loan-interest-multiplier-text">1.5</span></strong> になります (複利)。
-                    当日中に返せば利息は付きません。自動では徴収されず、自分で返すまで残ります。<br>
-                    借りられる上限 (信用枠) は、日付をまたいでから返した元本で増え (当日中に借りて返した分は数えません)、
-                    付いた利息で減り、直近のレートの変動が大きいほど下がります。
-                </p>
-                <div class="loan-summary" aria-live="polite">
-                    <div class="loan-stat">
-                        <span class="loan-stat-label">現在の借金</span>
-                        <strong id="loan-debt" class="loan-stat-value">—</strong>
-                        <span id="loan-debt-note" class="loan-stat-note"></span>
-                    </div>
-                    <div class="loan-stat">
-                        <span class="loan-stat-label">信用枠</span>
-                        <strong id="loan-limit" class="loan-stat-value">—</strong>
-                        <span id="loan-available-note" class="loan-stat-note"></span>
-                    </div>
-                </div>
-                <details class="loan-breakdown">
-                    <summary>信用枠の内訳</summary>
-                    <table class="loan-breakdown-table" id="loan-breakdown-table">
-                        <tbody><tr><td>読み込み中...</td></tr></tbody>
-                    </table>
-                </details>
-
-                <form id="loan-borrow-form" class="loan-form">
-                    <h4>借りる</h4>
-                    <div class="form-group flex gap-10 items-end">
-                        <div class="flex-1">
-                            <label for="loan-borrow-amount">借りる額:</label>
-                            <input type="number" id="loan-borrow-amount" step="1" min="1" inputmode="numeric" placeholder="例: 500" required>
-                        </div>
-                        <div class="loan-form-side">
-                            <span class="text-small">明日0:05以降の借金: <strong id="loan-borrow-preview">—</strong></span>
-                        </div>
-                    </div>
-                    <div class="loan-quick-amounts" role="group" aria-label="借りる額の候補">
-                        <button type="button" class="loan-quick-button" data-loan-amount="100">100</button>
-                        <button type="button" class="loan-quick-button" data-loan-amount="500">500</button>
-                        <button type="button" class="loan-quick-button" data-loan-amount="1000">1000</button>
-                        <button type="button" class="loan-quick-button" data-loan-amount="max">枠いっぱい</button>
-                    </div>
-                    <button type="submit" id="loan-borrow-button" class="action-button w-auto btn-gold">借りる</button>
-                </form>
-
-                <form id="loan-repay-form" class="loan-form">
-                    <h4>返す</h4>
-                    <div class="form-group flex gap-10 items-end">
-                        <div class="flex-1">
-                            <label for="loan-repay-amount">返す額:</label>
-                            <input type="number" id="loan-repay-amount" step="1" min="1" inputmode="numeric" placeholder="例: 750" required>
-                        </div>
-                        <div class="loan-form-side">
-                            <button type="button" id="loan-repay-all-button" class="loan-quick-button">全額</button>
-                        </div>
-                    </div>
-                    <button type="submit" id="loan-repay-button" class="action-button w-auto btn-green">返す</button>
-                </form>
-
-                <h4>最近の記録</h4>
-                <ul id="loan-recent-list" class="loan-recent-list"><li>読み込み中...</li></ul>
-                <p id="loan-message" class="hidden" aria-live="polite"></p>
-            </details>
-
-            <details class="tool-box mypage-accordion" id="notification-section">
-                <summary><span>🔔 通知</span></summary>
-                <p class="instruction">
-                    出席の時間・manabaの締切2日前 をこの端末に通知します。<br>
-                    iPhone/iPadは「ホーム画面に追加」したQ-Jongから設定してください。
-                </p>
-                <button type="button" id="enable-notifications-button" class="action-button w-auto btn-green">この端末で通知を受け取る</button>
-                <p id="notification-message" class="hidden" aria-live="polite"></p>
-            </details>
         </section>
     </main>
 
@@ -152,7 +73,6 @@
 
     <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-messaging-compat.js"></script>
     <script src="assets/js/firebase-config.js?v=63.1"></script>
     <script src="assets/js/common.js?v=63.1"></script>
     <script src="assets/js/mypage.js?v=63.1"></script>
