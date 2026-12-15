@@ -99,14 +99,8 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // 英会話 (63.0〜) の人ごとの学習の記録 (レベル・解いている途中のテストの出題順・間違えた問題など)。
-    // 書き換えられるとレベルやレートを偽れ、読めると途中のテストの答えの並びがわかるので、Cloud Functions (english) だけに限る。
-    match /english_progress/{uid} {
-      allow read, write: if false;
-    }
-
     // テキサスホールデム (holdem_tables / holdem_public / holdem_hole) は 52.0 で、
-    // 航海 (voyage_public / voyage_players) は 63.1 で廃止した。
+    // 航海 (voyage_public / voyage_players) は 63.1 で、英会話の学習の記録 (english_progress) は 63.2 で廃止した。
     // ルールを置かないので、残っているドキュメントは誰も読み書きできない。
 
     // レートの貸し出し (借金) の記録。借金の額はランキングとグラフに出す公開情報なので読み取りは許可する。

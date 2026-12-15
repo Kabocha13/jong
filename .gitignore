@@ -11,7 +11,8 @@ assets/js/firebase-config.js
 # iOS アプリの Firebase 設定 (firebase-config.js と同じ扱い。取り直し方は app/README.md)
 app/ios/App/App/GoogleService-Info.plist
 assets/js/adsense-config.js
-# 英会話のレッスン台本の写し (functions/english-lessons.js から tools/copy-english-lessons.mjs が Hosting の predeploy で作る)
+# 英会話 (63.2 で廃止) のレッスン台本の写し。前に Hosting の predeploy で作っていた。
+# 手元に残っていると Hosting に上がってしまうので消すこと (間違えてコミットしないように、ここには残しておく)
 assets/js/english-lessons.js
 
 # Firebase service account keys must stay local.

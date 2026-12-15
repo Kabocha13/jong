@@ -43,7 +43,7 @@ const KEEP_COLLECTIONS = new Set([
   'push_tokens', 'attendance_notices', 'bonus_runs', 'rate_reversion_runs', 'loans', 'underground',
   'casino_accounts', 'casino_notices', 'casino_sessions', 'slot_states', 'hl_games',
   'bj_tables', 'bj_public', 'gappori_tables', 'gappori_public', 'bingo_public', 'bingo_cards',
-  'wanted_boards', 'wanted_bounties', 'english_progress'
+  'wanted_boards', 'wanted_bounties'
 ]);
 
 // 廃止した機能のコレクション (丸ごと消す)。[名前, いつ廃止したか]
@@ -63,7 +63,8 @@ const OBSOLETE_COLLECTIONS = [
   ['lotteries', '宝くじ (63.1 で廃止。返し終えてから消す)'],
   ['gift_codes', 'プレゼントコード (63.1 で廃止。残高は持たない)'],
   ['sports_bets', 'スポーツくじ (63.2 で廃止。返し終えてから消す)'],
-  ['career_posts', '就活の投稿 (63.2 で廃止。どこにも出していなかった)']
+  ['career_posts', '就活の投稿 (63.2 で廃止。どこにも出していなかった)'],
+  ['english_progress', '英会話の学習の記録 (63.2 で廃止。もらったレートはそのまま)']
 ];
 
 // もう読まない項目。{ コレクション: [項目] }

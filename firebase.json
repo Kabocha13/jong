@@ -1,8 +1,7 @@
 {
   "hosting": {
     "predeploy": [
-      "node tools/check-hosting-secrets.mjs",
-      "node tools/copy-english-lessons.mjs"
+      "node tools/check-hosting-secrets.mjs"
     ],
     "public": ".",
     "ignore": [
