@@ -159,19 +159,25 @@ function escapeText(value) {
     }[char]));
 }
 
+// manaba と下の「レートの貸し出し」「通知」(home-tools.js) が同時に呼ぶので、サインインは1回にまとめる
+let homeSignInInFlight = null;
+
+/** マイページで保存したログイン (localStorage) で Firebase にサインインする。ログインしていなければ false */
 async function ensureHomeFirebaseLogin() {
     const username = localStorage.getItem('authUsername');
     const password = localStorage.getItem('authPassword');
     if (!username || !password) return false;
     if (getCurrentFirebaseUidSync()) return true;
 
-    try {
-        await qjongSignIn(username, password);
-        return true;
-    } catch (error) {
-        console.warn('ホームmanaba用ログインに失敗:', error);
-        return false;
+    if (!homeSignInInFlight) {
+        homeSignInInFlight = qjongSignIn(username, password)
+            .then(() => true, error => {
+                console.warn('ホームのログインに失敗:', error);
+                return false;
+            })
+            .finally(() => { homeSignInInFlight = null; });
     }
+    return homeSignInInFlight;
 }
 
 async function renderHomeManabaAssignments() {
