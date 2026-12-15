@@ -3,7 +3,7 @@
 //   測定 (転移テスト・保持テスト・基準録音) は準備1分 (保持テストは無し) → 2分
 //   ユーザーが入れた文字や文字起こしは textContent でだけ画面に出す (innerHTML は使わない)
 
-import { analyzeFrames, primeSpeech, recordingSupported, speak, speechRecognitionSupported, startRecording } from './english-audio.js?v=64.0';
+import { analyzeFrames, primeSpeech, recordingSupported, speak, speechRecognitionSupported, startRecording } from './english-audio.js?v=64.1';
 
 const $ = id => document.getElementById(id);
 
