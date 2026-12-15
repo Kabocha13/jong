@@ -39,7 +39,7 @@
             <a href="mypage.html" class="action-button">マイページでログイン</a>
         </section>
 
-        <nav class="casino-back hidden" data-view="blackjack slot gappori nariagari voyage underground wanted shop hl bingo" aria-label="ゲームの切り替え">
+        <nav class="casino-back hidden" data-view="blackjack slot gappori nariagari underground wanted shop hl bingo" aria-label="ゲームの切り替え">
             <a href="#">ゲーム一覧へ</a>
         </nav>
 
@@ -120,33 +120,6 @@
                         <span class="game-tile-name">成り上がり</span>
                         <span class="game-tile-sub">Rags to Riches</span>
                         <span class="game-tile-desc">5段のルーレットを UP で上へ。第4弾で JP、最上段の第5弾で SJP。最高100倍</span>
-                    </span>
-                    <span class="game-tile-badge hidden"></span>
-                </a>
-                <!-- 準備中のカード。公式キャラ (船長ハク) を出し始める 10/4 0:00 (common.js の CAPTAIN_REVEAL_AT) からは隠し、
-                     下の航海のカードを出す (game-voyage.js の initVoyage が切り替える)。押しても何も起きない -->
-                <div class="game-tile is-coming-soon" id="coming-soon-tile">
-                    <span class="game-tile-art is-coming-soon" aria-hidden="true">
-                        <span class="coming-soon-mark">?</span>
-                        <span class="coming-soon-ribbon">Coming soon</span>
-                    </span>
-                    <span class="game-tile-body">
-                        <span class="game-tile-name">Coming soon</span>
-                        <span class="game-tile-sub">Ver54.2</span>
-                    </span>
-                    <span class="game-tile-badge hidden"></span>
-                </div>
-                <!-- 航海 (2026/10/5〜12/21 の期間限定)。10/4 0:00 まで隠す。ハクの顔は出すときに src を入れる (それまで読み込まない) -->
-                <a class="game-tile hidden" href="#voyage" data-game="voyage" id="vg-tile">
-                    <span class="game-tile-art is-voyage" aria-hidden="true">
-                        <img class="vg-tile-coin" src="assets/img/voyage/coin.webp" alt="">
-                        <img class="vg-tile-face" data-src="assets/img/voyage/face-smile.webp" alt="">
-                        <span class="coming-soon-ribbon vg-tile-ribbon">期間限定</span>
-                    </span>
-                    <span class="game-tile-body">
-                        <span class="game-tile-name">航海</span>
-                        <span class="game-tile-sub">Pirate's Logbook</span>
-                        <span class="game-tile-desc">大海賊の航海日誌。サイコロで30マスの海を回る。10/5〜12/21、毎週月曜に物語が進む</span>
                     </span>
                     <span class="game-tile-badge hidden"></span>
                 </a>
@@ -511,75 +484,6 @@
             </div>
         </section>
 
-        <!-- 航海 (大海賊の航海日誌)。2026/10/5〜12/21 の期間限定。1回ぶん (出目・止まるマス・払い戻し) は Cloud Function (casino の vgRoll) が決め、
-             game-voyage.js がコマを動かして見せる。物語 (章ごとのアニメ) は voyage-story.js。ゲーム一覧のカードは 10/4 0:00 に Coming soon から航海に切り替わる (それまでも #voyage で直接開ける) -->
-        <section id="voyage-table" class="hidden" data-view="voyage" aria-label="航海">
-            <div class="vg-cabinet" id="vg-cabinet">
-                <div class="vg-head">
-                    <p class="vg-chapter">
-                        <span class="vg-chapter-no" id="vg-chapter-no">第1章</span>
-                        <strong class="vg-chapter-title" id="vg-chapter-title">—</strong>
-                        <button type="button" id="vg-story-button" class="vg-story-button">物語を見る</button>
-                    </p>
-                    <div class="vg-pools">
-                        <p class="vg-pool is-jp"><span>JACKPOT</span><strong id="vg-jp">0</strong></p>
-                        <p class="vg-pool is-treasure"><span>最終秘宝</span><strong id="vg-treasure">0</strong></p>
-                    </div>
-                </div>
-                <p class="vg-notice hidden" id="vg-notice"></p>
-                <!-- 30マスの盤。マスは game-voyage.js が章の盤面に合わせて並べる (スマホは縦長 7×10、PC は横長 10×7 の外周) -->
-                <div class="vg-board-wrap" id="vg-board-wrap">
-                    <div class="vg-board" id="vg-board" role="img" aria-label="30マスの航路">
-                        <!-- 真ん中: サイコロ・状態・賭け金と「振る」。船長の顔は右上 -->
-                        <div class="vg-center" id="vg-center">
-                            <div class="vg-center-top">
-                                <div class="vg-dice" id="vg-dice" aria-live="polite"><span class="vg-dice-face" id="vg-dice-face" data-pips="0"></span></div>
-                                <img class="vg-center-face" id="vg-face" src="assets/img/voyage/face-smile.webp" alt="">
-                            </div>
-                            <p class="vg-status" id="vg-status" aria-live="polite">「振る」で出航</p>
-                            <div class="vg-bubble hidden" id="vg-bubble"></div>
-                            <div class="vg-controls">
-                                <div class="vg-controls-row">
-                                    <p class="vg-bet-fixed"><span>BET</span><strong id="vg-bet">10</strong></p>
-                                    <button type="button" id="vg-roll-button" class="slot-spin-button vg-roll-button">振る</button>
-                                    <label class="slot-auto"><input type="checkbox" id="vg-auto"> オート</label>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="vg-ship" id="vg-ship" aria-hidden="true"><img src="assets/img/voyage/parrot.webp" alt=""></div>
-                    </div>
-                </div>
-                <div class="slot-readout vg-readout">
-                    <p id="vg-result" class="slot-result is-idle" aria-live="polite">Bon Voyage</p>
-                    <p id="vg-result-detail" class="slot-result-detail"></p>
-                </div>
-                <p id="vg-message" class="hidden" aria-live="polite"></p>
-            </div>
-
-            <!-- この章のマス (種類ごとに絵・名前・効果・数)。game-voyage.js が盤に合わせて作る -->
-            <div class="info-box vg-legend-box">
-                <h3 class="icon-title">この章のマス</h3>
-                <ol class="vg-legend" id="vg-legend" aria-label="この章のマス"></ol>
-            </div>
-
-            <div class="info-box vg-log">
-                <h3 class="icon-title">航海日誌</h3>
-                <dl class="casino-stats vg-stats">
-                    <div><dt>周回</dt><dd id="vg-laps">0周</dd></div>
-                    <div><dt>振った回数</dt><dd id="vg-rolls">0回</dd></div>
-                    <div><dt>最高の当たり</dt><dd id="vg-best">0</dd></div>
-                </dl>
-                <p class="info-text vg-share-note" id="vg-share-note"></p>
-                <h3 class="icon-title">物語</h3>
-                <ol class="vg-episodes" id="vg-episodes" aria-label="章ごとの物語"></ol>
-                <div class="vg-final hidden" id="vg-final"></div>
-                <h3 class="icon-title">ジャックポットの記録</h3>
-                <ol class="casino-recent vg-jp-history" id="vg-jp-history"></ol>
-                <ol id="vg-recent" class="casino-recent" aria-label="直近の自分の航海"></ol>
-            </div>
-        </section>
-
-
         <!-- ビンゴ (62.0〜12/25)。抽選・カード・番付はすべて Cloud Function (casino の bgStatus) が決め、game-bingo.js が描く -->
         <section id="bingo-view" class="bg-room hidden" data-view="bingo" aria-label="ビンゴ">
             <!-- 甲板: 夜の海・見出し・抽選の計器 -->
@@ -693,11 +597,11 @@
         </section>
 
         <!-- ゲームごとのルール (各テーブルの下。game.js の renderCasinoRules がそのゲームの分だけ出す) -->
-        <section id="casino-rules-box" class="info-box casino-rules-box hidden" data-view="blackjack slot gappori nariagari voyage" aria-labelledby="casino-rules-title">
+        <section id="casino-rules-box" class="info-box casino-rules-box hidden" data-view="blackjack slot gappori nariagari" aria-labelledby="casino-rules-title">
             <h3 class="icon-title" id="casino-rules-title">ルール</h3>
             <ul class="casino-rules">
                 <li>賭けはレートからそのまま。賭けられるのは「使えるレート」(レート − 結果待ちの賭け) まで。</li>
-                <li>スロット・成り上がり・航海は1回ごとに、ブラックジャック・宝探しは結果が出たときに、差し引き (払い戻し − 賭け) がレートに入る。</li>
+                <li>スロット・成り上がりは1回ごとに、ブラックジャック・宝探しは結果が出たときに、差し引き (払い戻し − 賭け) がレートに入る。</li>
                 <li>1日に遊べるのは、全部のゲームを合わせて一般会員 100回・プロ会員 1,000回まで (ラグジュアリー会員は上限なし) (スロット1回転・ブラックジャック1ハンド・宝探し1回などをどれも1回と数える。日本時間 0:00 に戻る)。</li>
                 <li data-rules="blackjack">6デッキ、ディーラーはソフト17でスタンド。勝ち ×2、ブラックジャック ×2.5 (0.5の端数は半々で切り上げ)、引き分け ×1 (賭け金込み)。</li>
                 <li data-rules="blackjack">ダブルは最初の2枚で (スプリット後も可)。スプリットは4手まで、Aは1枚ずつ。</li>
@@ -718,11 +622,6 @@
                 <li data-rules="gappori">船長マスに球が入ると「船長チャンス」。5球のあと、盤面が JP ルーレット (JP・お宝ゲット・ドクロ旗・JP 2倍・JP+????・もう3球・スタンプのマス) に変わって1回回る。JP 2倍なら、貯まっているジャックポットが2倍になる (持ち越し)。もう3球なら盤面にあと3球 (6〜8球目) が入る (全員の券に効く)。JP ならジャックポット (外れた券の代金の1割と、ブラックジャック・スロット・成り上がりで賭けた額の1割を貯めたもの) を、その回に券を買った人みんなで均等に山分けする。JP+???? ならジャックポットに 1,000〜9,999 を足す (低い額ほど出やすい)。JP・JP 2倍・JP+???? のマスの数はジャックポットの額で変わり、貯まるほど JP が増える。お宝ゲットなら、全員の券ごとに足りないお宝を1つ「1球入ったこと」にする (あと1球で当たりだった券が当たりになる)。</li>
                 <li data-rules="nariagari">賭け金を決めて「回す」を押すと、第1弾のルーレットが回る。UP に止まると次の弾へ進み、終了で終わり。×N に止まったら賭け金 × N が戻る (賭け金込み)。</li>
                 <li data-rules="nariagari">第2弾・第3弾は UP の2秒後に自動で回る。第4弾 (JP)・第5弾 (SJP) は、画面の真ん中に出る大きなボタンを押して回す。</li>
-                <li data-rules="voyage">2026/10/5〜12/21 の期間限定。30マスの海をぐるぐる回るエンドレス双六。毎週月曜に物語と海 (マスの中身) が進む。</li>
-                <li data-rules="voyage">1回 10 (賭け金は固定)。「振る」とサイコロの目だけ進み、止まったマスで払い戻しが決まる (×2 なら 20 が戻る)。マスの種類と効果は、盤の下の「この章のマス」にある。</li>
-                <li data-rules="voyage">宝箱は当たりなら大きいが、空っぽのこともある。災難のマス (ツケ・座礁など) に止まると、賭け金に加えてさらにレートを失う。</li>
-                <li data-rules="voyage">ジャックポットは賭け金の 6% が貯まる。船長マスに止まると 1/2 で総取り (第11章・最終日は必ず)。当たると 0 から貯め直し。</li>
-                <li data-rules="voyage">「最終秘宝」は賭け金の 8% が貯まる。12/22 0:10 に全員に山分け (レートへ直接)。港を通って1周するたびに、その分け前が増える (全員の周回の数の比で分ける)。</li>
             </ul>
         </section>
 
@@ -831,8 +730,6 @@
     <script src="assets/js/game-slot.js?v=62.2"></script>
     <script src="assets/js/game-gappori.js?v=62.2"></script>
     <script src="assets/js/game-nariagari.js?v=62.2"></script>
-    <script src="assets/js/voyage-story.js?v=62.2"></script>
-    <script src="assets/js/game-voyage.js?v=62.2"></script>
     <script src="assets/js/game-underground.js?v=62.2"></script>
     <script src="assets/js/game-wanted.js?v=62.2"></script>
     <script src="assets/js/game-shop.js?v=62.2"></script>

@@ -5,7 +5,7 @@
 //   (財布の残高を別に持たないので、卓とずれない)。
 //     ブラックジャック: 席に置いた賭け金 + 勝負の途中の手の賭け金 (ダブル・スプリットのぶんも)
 //     宝探し: 結果が出る前の回に買った券の代金
-//   レートは結果が出たときに差し引き (払い戻し − 賭け) だけ動かす。スロット・成り上がり・航海は1回ごとにその場で。
+//   レートは結果が出たときに差し引き (払い戻し − 賭け) だけ動かす。スロット・成り上がりは1回ごとにその場で。
 //   卓の進め方 (blackjack-table.js など) は今までどおり財布の chips を増減するので、
 //   index.js は「chips の増減 + その卓で押さえている額の増減」をレートの増減にする (賭けたときは 0、決着で差し引き)。
 //
@@ -23,6 +23,7 @@ export const CASINO_LOG_GAMES = {
   slot: { source: 'casino_slot', name: 'スロット', plays: 'slotSpins' },
   gappori: { source: 'casino_gappori', name: '宝探し', plays: 'gpRounds' },
   nariagari: { source: 'casino_nariagari', name: '成り上がり', plays: 'nrSpins' },
+  // 航海 (54.1〜63.0 で廃止)。過去の増減ログ (レート推移グラフの作り直し) の名前のために残す
   voyage: { source: 'casino_voyage', name: '航海', plays: 'vgRolls' },
   // 早押しクイズ (61.0〜62.0 で廃止)。過去の増減ログの名前のために残す。賭けは無く (noWager)、1日のプレイ回数にも数えない (noLimit)
   quiz: { source: 'casino_quiz', name: '早押しクイズ', plays: 'qzRounds', noWager: true, noLimit: true },
