@@ -6809,6 +6809,84 @@ button.loan-quick-button:disabled { opacity: 0.4; }
 .bg-board-open { font-weight: 700; font-variant-numeric: tabular-nums; }
 .bg-board-open small { font-size: 0.7em; color: var(--ink-soft); }
 .bg-board-empty { color: var(--ink-soft); }
+/* 番付の行は押すとその人のカード (63.4〜)。名前はボタン (キーボードでも開ける) */
+.bg-board li[data-name] { cursor: pointer; transition: background 0.2s, box-shadow 0.2s; }
+.bg-board li[data-name]:hover { background: rgba(120, 82, 34, 0.2); box-shadow: inset 0 0 0 1px rgba(120, 82, 34, 0.45); }
+.bg-board li.is-me:hover { background: rgba(var(--brass-rgb), 0.36); }
+.bg-board button.bg-board-name {
+    /* 全体の button (樫材の札。幅・高さ・影) を受けない */
+    display: block;
+    width: auto;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 2px 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    letter-spacing: normal;
+    box-shadow: none;
+    transition: none;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: 700;
+    text-align: left;
+    text-decoration: underline dotted rgba(120, 82, 34, 0.55);
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+.bg-board button.bg-board-name:hover { filter: none; transform: none; box-shadow: none; color: var(--rum); }
+.bg-board button.bg-board-name:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; border-radius: 2px; }
+
+/* ほかの人のカード (番付から開く。63.4〜) */
+.bg-peek {
+    width: min(94vw, 560px);
+    max-height: 94vh;
+    margin: auto;
+    padding: clamp(12px, 3vw, 18px);
+    overflow: auto;
+    color: var(--brass-pale);
+    background:
+        radial-gradient(120% 80% at 50% 0%, rgba(201, 146, 47, 0.18), transparent 60%),
+        linear-gradient(180deg, var(--pitch-light), var(--pitch));
+    border: 2px solid var(--brass);
+    border-radius: 14px;
+    box-shadow: var(--shadow-deep);
+}
+.bg-peek::backdrop { background: rgba(6, 10, 18, 0.72); backdrop-filter: blur(2px); }
+.bg-peek[open] { animation: bg-peek-in 0.32s cubic-bezier(.2, 1.2, .3, 1) both; }
+@keyframes bg-peek-in { from { opacity: 0; transform: translateY(14px) scale(0.96); } to { opacity: 1; transform: none; } }
+.bg-peek-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.bg-peek-title { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.05rem; color: var(--brass-pale); }
+.bg-peek button.bg-peek-close {
+    flex: 0 0 auto;
+    width: 36px;
+    min-width: 0;
+    height: 36px;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    letter-spacing: 0;
+    box-shadow: none;
+    border: 1px solid var(--brass);
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.35);
+    color: var(--brass-pale);
+    font: 700 1.3rem/1 var(--font-body);
+    cursor: pointer;
+}
+.bg-peek button.bg-peek-close:hover { background: rgba(201, 146, 47, 0.25); transform: none; box-shadow: none; }
+.bg-peek button.bg-peek-close:focus-visible { outline: 2px solid var(--brass-pale); outline-offset: 2px; }
+.bg-peek-stats { min-height: 1.2em; margin: 6px 0 10px; font-size: 0.84rem; font-variant-numeric: tabular-nums; color: var(--parchment); }
+.bg-peek .bg-peek-frame { transform: none; }
+.bg-peek .bg-peek-frame .bg-cell { cursor: default; font-size: clamp(0.55rem, 2.5vw, 0.98rem); }
+.bg-peek-note { margin: 8px 0 0; text-align: center; font-size: 0.84rem; color: var(--brass-pale); }
+.bg-peek-note:empty { display: none; }
+@media (prefers-reduced-motion: reduce) {
+    .bg-peek[open] { animation: none; }
+}
 .bg-rules { margin-bottom: 0; }
 
 /* 抽選の演出 (画面いっぱい)。夜の海に浮かぶ球 */

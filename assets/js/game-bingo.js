@@ -16,7 +16,8 @@
 //     ビンゴ          … ラインのマスがドミノ倒しで光り、カードが1回転。+1,000 が数え上がり、金貨の雨と花火
 //     成績の数字      … 変わるとオドメーターのように回る
 //     抽選マップ      … 新しい球の場所から波紋が広がる
-//     番付            … 順位が入れ替わると行が滑って入れ替わる。ほかの人のビンゴは汽笛つきで知らせる
+//     番付            … 順位が入れ替わると行が滑って入れ替わる。ほかの人のビンゴは汽笛つきで知らせる。
+//                       名前を押すとその人のカードを出す (63.4〜。casino の bgCard。カードは変わらないので1回だけ読む)
 //     カード          … 指やマウスの向きで傾き、光の筋が動く
 //     節目 (50・75・100・150球) … 旗の知らせ
 //   効果音は Web Audio で作る (音のファイルは使わない)。
@@ -48,7 +49,10 @@ const bingo = {
     countdown: null,     // 秒読みで出している数
     gold: 0,             // 雪が金貨になっている終わりの時刻
     skullTaps: [],
-    stats: { opened: 4, reach: 0, lines: 0 }
+    stats: { opened: 4, reach: 0, lines: 0 },
+    peek: { name: null, cells: null },   // 番付から開いた、ほかの人のカード
+    peekCache: new Map(),                // 名前 → 100マス (カードは作り直さないので使い回す)
+    peekToken: 0
 };
 
 const BINGO_LINES = (() => {
@@ -188,6 +192,7 @@ function closeBingo() {
     bingo.queue = [];
     el('bg-stage')?.classList.add('hidden');
     hideBingoCountdown();
+    closeBingoPeek();
 }
 
 async function loadBingo() {
@@ -437,14 +442,14 @@ function renderBingoCardState(fresh = null) {
         el('bg-stats-earned').textContent = stats.lines.length ? `+${(stats.lines.length * bingo.reward).toLocaleString('ja-JP')}` : '';
     }
     renderBingoLines(stats.lines);
+    renderBingoPeek();
     const note = el('bg-card-note');
     note.textContent = stats.lines.length
         ? `${stats.lines.length}本ビンゴ (レート +${(stats.lines.length * bingo.reward).toLocaleString('ja-JP')})！ カードはこのまま、まだラインを重ねられます`
         : stats.reach ? `リーチ ${stats.reach}本 — 照準のついたマスが、あと1つのマス` : `96マスのうち ${stats.opened - 4}マスが開いています · 1ライン +${bingo.reward.toLocaleString('ja-JP')}`;
 }
 
-function renderBingoLines(lines) {
-    const svg = el('bg-laser');
+function renderBingoLines(lines, svg = el('bg-laser')) {
     const existing = new Set([...svg.querySelectorAll('line')].map(line => line.dataset.id));
     lines.forEach(line => {
         if (existing.has(line.id)) return;
@@ -537,8 +542,10 @@ function renderBingoBoard() {
         li.className = `${me ? 'is-me' : ''}${row.lines ? ' has-bingo' : ''}`;
         const badge = row.lines ? `<b class="bg-board-bingo">BINGO ×${row.lines}</b>` : row.reach ? `<b class="bg-board-reach">REACH ${row.reach}</b>` : '';
         const first = row.firstBingo ? `<small>${row.firstBingo}球目で初ビンゴ · +${(row.lines * bingo.reward).toLocaleString('ja-JP')}</small>` : '';
-        li.innerHTML = `<span class="bg-board-rank">${index + 1}</span><span class="bg-board-name"></span>${badge}<span class="bg-board-open">${row.opened}<small>/100</small></span>${first}`;
-        li.querySelector('.bg-board-name').textContent = row.name;
+        li.innerHTML = `<span class="bg-board-rank">${index + 1}</span><button type="button" class="bg-board-name"></button>${badge}<span class="bg-board-open">${row.opened}<small>/100</small></span>${first}`;
+        const nameButton = li.querySelector('.bg-board-name');
+        nameButton.textContent = row.name;
+        nameButton.setAttribute('aria-label', me ? `${row.name} (あなた) のカードへ移動` : `${row.name} さんのカードを見る`);
         board.appendChild(li);
         const top = before.get(row.name);
         if (top !== undefined && !reducedBingo()) {
@@ -560,6 +567,105 @@ function renderBingoBoard() {
     }
     bingo.lastBoard = new Map(rows.map(row => [row.name, row.lines]));
     el('bg-rank').textContent = myRank ? `#${myRank}` : '—';
+}
+
+// ------------------------------------------------------------------
+// ほかの人のカード (番付の名前を押す。63.4〜)
+//   カードはサーバー (casino の bgCard) から名前と 100マスだけ読み、開いたマス・ライン・リーチは
+//   自分のカードと同じく、いま見えている球 (bingo.shown 個目まで) で数える。抽選の演出が進むとこちらも開く
+// ------------------------------------------------------------------
+async function openBingoPeek(name) {
+    if (!name) return;
+    if (name === casino.me) {
+        // 自分の行は、上の自分のカードへ移る
+        el('bg-card').closest('.bg-card-frame')?.scrollIntoView({ behavior: reducedBingo() ? 'auto' : 'smooth', block: 'center' });
+        return;
+    }
+    const dialog = el('bg-peek');
+    const token = ++bingo.peekToken;
+    bingo.peek = { name, cells: null };
+    el('bg-peek-name').textContent = name;
+    el('bg-peek-stats').textContent = '';
+    el('bg-peek-card').innerHTML = '';
+    el('bg-peek-laser').innerHTML = '';
+    el('bg-peek-note').textContent = 'カードを読み込んでいます…';
+    if (!dialog.open) dialog.showModal();
+    try {
+        let cells = bingo.peekCache.get(name);
+        if (!cells) {
+            const result = await callCasino('bgCard', { player: name });
+            cells = result.card?.cells;
+            if (!Array.isArray(cells) || cells.length !== 100) throw new Error('カードを読めませんでした。');
+            bingo.peekCache.set(name, cells);
+        }
+        if (token !== bingo.peekToken) return;
+        bingo.peek = { name, cells };
+        buildBingoPeekCard(cells);
+        el('bg-peek-note').textContent = '';
+        renderBingoPeek();
+    } catch (error) {
+        if (token === bingo.peekToken) el('bg-peek-note').textContent = error.message;
+    }
+}
+
+function closeBingoPeek() {
+    const dialog = el('bg-peek');
+    if (dialog?.open) dialog.close();
+}
+
+/** 自分のカード (buildBingoCard) と同じマスを、組み上がる演出なしで並べる */
+function buildBingoPeekCard(cells) {
+    const card = el('bg-peek-card');
+    card.innerHTML = '';
+    el('bg-peek-laser').innerHTML = '';
+    const frag = document.createDocumentFragment();
+    cells.forEach((n, i) => {
+        if (BINGO_FREE_CELLS.includes(i) && i !== 44) return;
+        const cell = document.createElement('div');
+        cell.setAttribute('role', 'gridcell');
+        cell.dataset.index = String(i);
+        if (n === 0) {
+            cell.className = 'bg-cell is-free is-open';
+            cell.style.gridArea = '5 / 5 / span 2 / span 2';
+            cell.innerHTML = '<span class="bg-free-hat" aria-hidden="true"></span><span class="bg-free-star" aria-hidden="true">☠</span><span class="bg-free-text">FREE</span>';
+            cell.setAttribute('aria-label', 'フリー');
+        } else {
+            cell.className = 'bg-cell';
+            cell.style.gridArea = `${Math.floor(i / 10) + 1} / ${(i % 10) + 1}`;
+            cell.style.setProperty('--h', String(bingoHue(n)));
+            cell.dataset.n = String(n);
+            cell.innerHTML = `<span class="bg-cell-face"><span class="bg-num">${n}</span></span>`;
+        }
+        frag.appendChild(cell);
+    });
+    card.appendChild(frag);
+}
+
+function renderBingoPeek() {
+    const dialog = el('bg-peek');
+    const cells = bingo.peek.cells;
+    if (!dialog?.open || !cells || !bingo.data) return;
+    const stats = bingoStats(cells, bingo.data.draws, bingo.shown);
+    const lineCells = new Set(stats.lines.flatMap(line => line.cells));
+    el('bg-peek-card').querySelectorAll('.bg-cell').forEach(cell => {
+        const i = Number(cell.dataset.index);
+        if (cell.classList.contains('is-free')) {
+            cell.classList.toggle('is-line', BINGO_FREE_CELLS.some(index => lineCells.has(index)));
+            return;
+        }
+        cell.classList.toggle('is-open', stats.open[i]);
+        cell.classList.toggle('is-line', lineCells.has(i));
+        cell.classList.toggle('is-reach', stats.reachCells.has(i));
+    });
+    renderBingoLines(stats.lines, el('bg-peek-laser'));
+    const rank = (bingo.data.leaderboard || []).findIndex(row => row.name === bingo.peek.name);
+    const parts = [
+        rank >= 0 ? `${rank + 1}位` : '',
+        `開いたマス ${stats.opened}/100`,
+        `リーチ ${stats.reach}本`,
+        stats.lines.length ? `ビンゴ ${stats.lines.length}本 (+${(stats.lines.length * bingo.reward).toLocaleString('ja-JP')})` : 'ビンゴ 0本'
+    ].filter(Boolean);
+    el('bg-peek-stats').textContent = parts.join(' · ');
 }
 
 // ------------------------------------------------------------------
@@ -1310,6 +1416,23 @@ function initBingo() {
             const r = letter.getBoundingClientRect();
             bingoCoins(r.left + r.width / 2, r.top + r.height / 2, 5);
         });
+    });
+    // 番付: 行を押すとその人のカード (自分の行なら自分のカードへ移る)
+    el('bg-board').addEventListener('click', event => {
+        const row = event.target.closest('li[data-name]');
+        if (row) openBingoPeek(row.dataset.name);
+    });
+    const peek = el('bg-peek');
+    el('bg-peek-close').addEventListener('click', closeBingoPeek);
+    // 枠の外 (暗くしたところ) を押しても閉じる
+    peek.addEventListener('click', event => { if (event.target === peek) closeBingoPeek(); });
+    peek.addEventListener('close', () => { bingo.peekToken += 1; bingo.peek = { name: null, cells: null }; });
+    el('bg-peek-card').addEventListener('click', event => {
+        const cell = event.target.closest('.bg-cell');
+        if (!cell || cell.classList.contains('is-free')) return;
+        cell.classList.remove('is-poke');
+        void cell.offsetWidth;
+        cell.classList.add('is-poke');
     });
     bindBingoTilt();
     document.addEventListener('visibilitychange', () => {

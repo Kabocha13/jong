@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <script src="assets/js/no-zoom.js?v=63.3"></script>
+    <script src="assets/js/no-zoom.js?v=63.4"></script>
     <meta name="theme-color" content="#060d16">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -15,8 +15,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pirata+One&family=IM+Fell+English:ital@0;1&family=EB+Garamond:wght@400;500;600;700;800&family=Zen+Antique&family=Shippori+Mincho:wght@400;600;700;800&display=swap">
-    <link rel="stylesheet" href="assets/css/style.css?v=63.3">
-    <script src="assets/js/treasure-rain.js?v=63.3" defer></script>
+    <link rel="stylesheet" href="assets/css/style.css?v=63.4">
+    <script src="assets/js/treasure-rain.js?v=63.4" defer></script>
 </head>
 <body>
     <header class="hero hero-compact" data-scene="tavern">
@@ -539,6 +539,7 @@
                 </section>
                 <section class="info-box bg-panel">
                     <h3 class="icon-title">番付 <small id="bg-players"></small></h3>
+                    <p class="bg-panel-note">名前を押すと、その人のカードが見られます。</p>
                     <ol class="bg-board" id="bg-board"></ol>
                 </section>
                 <section class="info-box bg-panel">
@@ -549,7 +550,7 @@
                         <li>次の抽選までの間隔は「締め切りまでの抽選時間 (9:00〜24:00 の分だけ) ÷ 残りの球」。マスターが球を引くと、そのたびに計算し直される。</li>
                         <li>縦・横・斜めの 22本のどれかがそろうとビンゴ。ビンゴしてもカードはそのまま (作り直さない) で、ラインを重ねていける。</li>
                         <li>ラインが1本そろうごとにレート +1,000 (同時に2本なら +2,000)。</li>
-                        <li>番付はビンゴの本数 → 早くビンゴした順 → リーチの本数 → 開いたマスの順。</li>
+                        <li>番付はビンゴの本数 → 早くビンゴした順 → リーチの本数 → 開いたマスの順。名前を押すと、その人のカードが見られる。</li>
                         <li>ひみつ: 真ん中のドクロをすばやく5回押すと…？ 空を横切る船を押すと…？</li>
                         <li>12/25 まで公開。</li>
                     </ul>
@@ -557,6 +558,20 @@
             </div>
 
             <p id="bg-message" class="hidden" aria-live="polite"></p>
+
+            <!-- 番付から開く、ほかの人のカード (63.4〜)。開いたマス・ライン・リーチは、いま見えている球までで数える -->
+            <dialog class="bg-peek" id="bg-peek" aria-labelledby="bg-peek-title">
+                <div class="bg-peek-head">
+                    <h3 class="bg-peek-title" id="bg-peek-title"><span id="bg-peek-name"></span> さんのカード</h3>
+                    <button type="button" class="bg-peek-close" id="bg-peek-close" aria-label="閉じる">×</button>
+                </div>
+                <p class="bg-peek-stats" id="bg-peek-stats"></p>
+                <div class="bg-card-frame bg-peek-frame">
+                    <div class="bg-card" id="bg-peek-card" role="grid" aria-label="カード (10×10)"></div>
+                    <svg class="bg-lines" id="bg-peek-laser" viewBox="0 0 10 10" preserveAspectRatio="none" aria-hidden="true"></svg>
+                </div>
+                <p class="bg-peek-note" id="bg-peek-note" aria-live="polite"></p>
+            </dialog>
 
             <!-- 抽選の演出 (画面いっぱい)。タップで飛ばせる -->
             <div class="bg-stage hidden" id="bg-stage" aria-live="assertive">
@@ -697,17 +712,17 @@
 
     <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
-    <script src="assets/js/firebase-config.js?v=63.3"></script>
-    <script src="assets/js/common.js?v=63.3"></script>
-    <script src="assets/js/game-sound.js?v=63.3"></script>
-    <script src="assets/js/game-blackjack.js?v=63.3"></script>
-    <script src="assets/js/game-slot.js?v=63.3"></script>
-    <script src="assets/js/game-gappori.js?v=63.3"></script>
-    <script src="assets/js/game-nariagari.js?v=63.3"></script>
-    <script src="assets/js/game-underground.js?v=63.3"></script>
-    <script src="assets/js/game-wanted.js?v=63.3"></script>
-    <script src="assets/js/game-hl.js?v=63.3"></script>
-    <script src="assets/js/game-bingo.js?v=63.3"></script>
-    <script src="assets/js/game.js?v=63.3"></script>
+    <script src="assets/js/firebase-config.js?v=63.4"></script>
+    <script src="assets/js/common.js?v=63.4"></script>
+    <script src="assets/js/game-sound.js?v=63.4"></script>
+    <script src="assets/js/game-blackjack.js?v=63.4"></script>
+    <script src="assets/js/game-slot.js?v=63.4"></script>
+    <script src="assets/js/game-gappori.js?v=63.4"></script>
+    <script src="assets/js/game-nariagari.js?v=63.4"></script>
+    <script src="assets/js/game-underground.js?v=63.4"></script>
+    <script src="assets/js/game-wanted.js?v=63.4"></script>
+    <script src="assets/js/game-hl.js?v=63.4"></script>
+    <script src="assets/js/game-bingo.js?v=63.4"></script>
+    <script src="assets/js/game.js?v=63.4"></script>
 </body>
 </html>

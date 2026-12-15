@@ -110,6 +110,7 @@ import {
 import {
   BINGO_CLOSE,
   BINGO_LINE_REWARD,
+  BINGO_SIZE,
   BingoError,
   advanceBingo,
   bingoCardStats,
@@ -3532,6 +3533,21 @@ async function bingoStatus(uid, username) {
   };
 }
 
+/**
+ * 番付から開く、ほかの人のカード (63.4〜)。名前と 100マスの数だけを返す (払った本数・作った時刻は出さない)。
+ * カードは作ったあと変わらず、球はサーバーが引くので、ほかの人のカードが見えても有利・不利は無い。
+ * 開いたマス・ライン・リーチは画面が引いた球から数える
+ */
+async function bingoPeekCard(name) {
+  const player = String(name || '').trim().slice(0, 64);
+  if (!player) throw new BingoError(400, 'カードを見る人を選んでください。');
+  const snapshot = await db.collection(BINGO_CARDS).where('player', '==', player).limit(1).get();
+  if (snapshot.empty) throw new BingoError(404, `${player} さんのカードはありません。`);
+  const cells = snapshot.docs[0].data().cells;
+  if (!Array.isArray(cells) || cells.length !== BINGO_SIZE * BINGO_SIZE) throw new BingoError(404, `${player} さんのカードを読めませんでした。`);
+  return { player, cells };
+}
+
 /** 管理画面の「1マス引く」(確認なし)。時刻の来た自動抽選を済ませてから1つ引き、残りの間隔を計算し直す */
 export const bingoAdmin = onRequest({ region: 'asia-northeast1' }, async (req, res) => {
   setCors(req, res);
@@ -3716,7 +3732,8 @@ const CASINO_ACTIONS = {
   gpReset: ({ uid, username }) => gapporiTableAction(uid, username, ctx => resetGapporiBoard(ctx, uid, username)),
   gpTick: ({ uid, username }) => gapporiTableAction(uid, username, () => {}),
   // ビンゴ (62.0〜)。開くとカードを作る (1人1枚。作り直さない)
-  bgStatus: async ({ uid, username }) => ({ ...(await bingoStatus(uid, username)), now: new Date().toISOString() })
+  bgStatus: async ({ uid, username }) => ({ ...(await bingoStatus(uid, username)), now: new Date().toISOString() }),
+  bgCard: async ({ body }) => ({ card: await bingoPeekCard(body.player) })
 };
 
 // 遊んだとみなす操作と、管理画面に出すゲーム名 (状態の読み込み・席を立つ・時間切れの確認は数えない)
