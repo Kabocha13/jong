@@ -114,3 +114,29 @@ test('練習の XP からアプリのレートを払う (1日の上限つき)', 
   assert.equal(englishRateGrant(st, 30, day2), 30 * RATE_PER_XP);
   assert.equal(st.rate.total, RATE_DAILY_CAP + 30 * RATE_PER_XP);
 });
+
+test('定型句クイズ: 判定・箱・XP の上限', () => {
+  const t0 = Date.parse('2026-12-15T03:00:00Z');
+  const st = E.emptyState('t', t0);
+  assert.throws(() => E.startQuiz(st, t0));
+  ['Would it be possible to …', 'There is a … next to the …', 'To be honest, …', 'I was wondering if …'].forEach((text, i) => E.savePhrase(st, { sessionId: null, text, nowMs: t0 + i }));
+  const q = E.startQuiz(st, t0);
+  assert.equal(q.items.length, 4);
+  assert.ok(q.items.every(it => it.hint && !('text' in it)));
+  const xp0 = st.xp;
+  const target = st.quiz.texts[0];
+  const ok = E.answerQuiz(st, { quizId: q.id, index: 0, answer: target.replace('…', 'come tomorrow'), nowMs: t0 });
+  assert.equal(ok.correct, true);
+  assert.equal(st.xp, xp0 + E.XP.quiz);
+  const p = st.phrases.find(x => x.text === target);
+  assert.equal(p.quizBox, 1);
+  const ng = E.answerQuiz(st, { quizId: q.id, index: 1, answer: 'something else entirely', nowMs: t0 });
+  assert.equal(ng.correct, false);
+  assert.equal(st.phrases.find(x => x.text === st.quiz.texts[1]).quizBox, 0);
+  // 正解した句は1日後まで後回し
+  assert.notEqual(E.quizPick(st, t0 + 1000)[0], target);
+  // 4回目以降のクイズは XP なし
+  E.startQuiz(st, t0); E.startQuiz(st, t0);
+  const q4 = E.startQuiz(st, t0);
+  assert.equal(q4.xp, false);
+});

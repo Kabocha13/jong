@@ -275,11 +275,12 @@ export function replayRatings(measures) {
 // ---------------------------------------------------------------
 export const XP = {
   set: 40, warmup: 10, retry: 15, phraseSave: 5, phraseSaveMax: 3, phraseReuse: 10, phraseReuseMax: 30, roleplay: 20,
-  transfer: 30, retention: 30, baseline: 30, pair: 50, pairCorrection: 5, pairCorrectionMax: 15, weekBonus: 50
+  transfer: 30, retention: 30, baseline: 30, weekBonus: 50,
+  quiz: 2, quizPerDay: 3 // 定型句クイズ: 正解1問 2 XP、XP が付くのは1日3回まで (64.3〜)
 };
 export const XP_LABELS = {
   set: '反復セット', warmup: '短い復習', retry: '言い直し', phraseSave: '定型句の保存', phraseReuse: '定型句の再利用', roleplay: 'ロールプレイ達成',
-  transfer: '転移テスト', retention: '保持テスト', baseline: '基準録音', pair: 'ペア回', pairCorrection: 'ペア回の訂正', weekBonus: '週の目標達成'
+  transfer: '転移テスト', retention: '保持テスト', baseline: '基準録音', pair: 'ペア回', pairCorrection: 'ペア回の訂正', weekBonus: '週の目標達成', quiz: '定型句クイズ'
 };
 
 // 練習で得た XP をアプリのレート (通貨) にして払う (64.2〜)。XP 1 につきレート RATE_PER_XP、1日 (JST) RATE_DAILY_CAP まで。
@@ -758,6 +759,104 @@ function similarity(text, target) {
   return b.filter(w => a.has(w)).length / b.length;
 }
 
+// ---------------------------------------------------------------
+// 定型句クイズ (64.3〜。設計書 5.7)
+//   保存した定型句を、日本語 (無ければ頭文字のヒント) を見て英語で言う。5問・2〜3分。
+//   句ごとに箱 (0〜4) を持ち、正解で次の箱・不正解で箱0へ。箱ごとの間隔だけ空けてから出す (分散した想起練習)
+// ---------------------------------------------------------------
+export const QUIZ_SIZE = 5;
+export const QUIZ_MIN_PHRASES = 3;
+export const QUIZ_BOX_DAYS = [0, 1, 3, 7, 21];
+
+/** 頭文字だけ残したヒント。"Would it be possible to …" → "W____ i_ b_ p_______ t_ …" */
+export function quizHint(text) {
+  return String(text).split(/(\s+)/).map(w => (/^[A-Za-z][A-Za-z']*/.test(w) ? w.replace(/^([A-Za-z])([A-Za-z']*)/, (m, a, b) => a + '_'.repeat(b.length)) : w)).join('');
+}
+
+/** 答えの判定: 「…」で区切った各部分が文字起こしに入っているか、語の8割が合っていれば正解 */
+export function quizCorrect(answer, text) {
+  const parts = String(text).split('…').map(x => x.trim()).filter(x => normalizePhrase(x));
+  if (!answer || !parts.length) return false;
+  if (parts.every(p => containsPhrase(answer, p))) return true;
+  return similarity(answer, parts.join(' ')) >= 0.8;
+}
+
+function phraseDue(p, nowMs) {
+  return !p.quizDue || Date.parse(p.quizDue) <= nowMs;
+}
+
+/** 出す句を選ぶ: 時期の来た句を箱の小さい順・古い順に。足りなければ時期の近い句で埋める */
+export function quizPick(state, nowMs, n = QUIZ_SIZE) {
+  const list = state.phrases.filter(p => normalizePhrase(p.text));
+  const byBox = (a, b) => (a.quizBox || 0) - (b.quizBox || 0) || Date.parse(a.quizAt || a.at) - Date.parse(b.quizAt || b.at);
+  const due = list.filter(p => phraseDue(p, nowMs)).sort(byBox);
+  const later = list.filter(p => !phraseDue(p, nowMs)).sort((a, b) => Date.parse(a.quizDue) - Date.parse(b.quizDue));
+  return [...due, ...later].slice(0, n).map(p => p.text);
+}
+
+export function startQuiz(state, nowMs) {
+  if (state.phrases.length < QUIZ_MIN_PHRASES) throw new EnglishError(409, `定型句を${QUIZ_MIN_PHRASES}つ以上保存すると、クイズができます。`);
+  const texts = quizPick(state, nowMs);
+  const day = jstDay(nowMs);
+  const count = state.quizDay && state.quizDay.day === day ? state.quizDay.count : 0;
+  state.quiz = { id: `q${nowMs.toString(36)}`, at: new Date(nowMs).toISOString(), texts, results: [], xp: count < XP.quizPerDay };
+  state.quizDay = { day, count: count + 1 };
+  return publicQuiz(state);
+}
+
+/** 画面に渡す形 (答えは渡さない) */
+export function publicQuiz(state) {
+  const q = state.quiz;
+  if (!q) return null;
+  return {
+    id: q.id,
+    xp: q.xp,
+    items: q.texts.map(t => {
+      const p = state.phrases.find(x => x.text === t) || {};
+      return { ja: p.ja || null, hint: quizHint(t) };
+    }),
+    results: q.results
+  };
+}
+
+/** 1問の答え。self は文字起こしが使えないときの本人の判定 (true/false) */
+export function answerQuiz(state, { quizId, index, answer, self = null, nowMs }) {
+  const q = state.quiz;
+  if (!q || q.id !== quizId) throw new EnglishError(409, 'クイズが見つかりません。もう一度始めてください。');
+  const i = Number(index);
+  if (!Number.isInteger(i) || i < 0 || i >= q.texts.length) throw new EnglishError(400, '問題の番号が正しくありません。');
+  if (q.results[i]) return { ...q.results[i], text: q.texts[i] };
+  const text = q.texts[i];
+  const clean = String(answer || '').slice(0, 400);
+  const correct = clean.trim() ? quizCorrect(clean, text) : self === true;
+  const p = state.phrases.find(x => x.text === text);
+  if (p) {
+    p.quizBox = correct ? Math.min(QUIZ_BOX_DAYS.length - 1, (p.quizBox || 0) + 1) : 0;
+    p.quizDue = new Date(nowMs + QUIZ_BOX_DAYS[p.quizBox] * DAY).toISOString();
+    p.quizAt = new Date(nowMs).toISOString();
+  }
+  q.results[i] = { correct, answer: clean };
+  if (correct && q.xp) {
+    state.xp += XP.quiz;
+    state.xpLog.unshift({ at: new Date(nowMs).toISOString(), key: 'quiz', amount: XP.quiz });
+    state.xpLog = state.xpLog.slice(0, MAX_LOG);
+  }
+  if (q.results.filter(Boolean).length >= q.texts.length) state.quiz = null;
+  return { correct, answer: clean, text };
+}
+
+/** 日本語訳の無い句 (AI で付ける対象) */
+export function phrasesWithoutJa(state, texts) {
+  return texts.filter(t => { const p = state.phrases.find(x => x.text === t); return p && !p.ja; });
+}
+
+export function setPhraseJa(state, pairs) {
+  (pairs || []).forEach(({ text, ja }) => {
+    const p = state.phrases.find(x => x.text === text);
+    if (p && ja) p.ja = String(ja).slice(0, 120);
+  });
+}
+
 export function recordRoleplayTurn(state, { sessionId, userText, reply, achieved, done, nowMs }) {
   const s = requireSession(state, sessionId);
   const rp = s.roleplay;
@@ -994,7 +1093,7 @@ export function adaptFlags(state, nowMs, rated) {
   const recent = rated.history.filter(h => Date.parse(h.at) >= since && h.total != null);
   if (recent.length >= 6 && weeksSinceStart(state, nowMs) >= 12) {
     const totals = recent.map(h => h.total);
-    if (Math.max(...totals) - Math.min(...totals) < 40) { flags.push('plateau'); reasons.plateau = '8週間横ばい → 一段上の話題を開放、ペア回を週2回に'; }
+    if (Math.max(...totals) - Math.min(...totals) < 40) { flags.push('plateau'); reasons.plateau = '8週間横ばい → 一段上の話題を開放、定型句クイズを毎日に'; }
     const tr = recent.filter(h => h.kind === 'transfer');
     const gains = state.log.filter(l => l.mode === 'normal' && l.speed1 && l.speed3 && Date.parse(l.at) >= since).map(l => l.speed3 / l.speed1);
     if (tr.length >= 4 && tr[tr.length - 1].total <= tr[0].total && gains.length >= 4 && mean(gains) >= 1.1) {
@@ -1078,6 +1177,12 @@ export function statusView(state, { nowMs, aiEnabled, username }) {
     level: lv,
     xp: state.xp,
     rate: rateToday(state, nowMs),
+    quiz: {
+      current: publicQuiz(state),
+      due: state.phrases.filter(p => phraseDue(p, nowMs)).length,
+      min: QUIZ_MIN_PHRASES,
+      xpLeft: Math.max(0, XP.quizPerDay - (state.quizDay && state.quizDay.day === jstDay(nowMs) ? state.quizDay.count : 0))
+    },
     xpLog: state.xpLog.slice(0, 20),
     week: state.week,
     weeks: state.weeks.slice(-12),

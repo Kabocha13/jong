@@ -118,7 +118,7 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // 英語のペア回。2人に別々の情報を渡すので、相手の情報が見えないよう Cloud Functions だけに限る
+    // 英語のペア回 (64.3 で廃止)。残っている文書も読み書きさせない
     match /english_pairs/{pairId} {
       allow read, write: if false;
     }

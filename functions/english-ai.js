@@ -235,3 +235,28 @@ export async function draftTask({ description, scene }) {
   const user = `Scene: ${scene}\nThe learner says this situation is hard for them in English:\n"""${description}"""`;
   return callJson({ system, user, schema: TASK_SCHEMA, effort: 'low', maxTokens: 2000 });
 }
+
+const GLOSS_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['items'],
+  properties: {
+    items: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['text', 'ja'],
+        properties: { text: { type: 'string', description: '渡された英語の句そのまま' }, ja: { type: 'string', description: '自然な日本語。空欄の「…」はそのまま残す' } }
+      }
+    }
+  }
+};
+
+/** 定型句クイズ (設計書 5.7) の問題文: 保存した英語の句に、言いたい内容としての日本語を付ける */
+export async function glossPhrases(texts) {
+  const system = 'You write Japanese cues for an English phrase recall quiz for Japanese adult learners. For each English phrase, give the natural Japanese a speaker would want to express with it, so that the learner must recall the English. Keep "…" placeholders where they are. Do not include English words in the Japanese.';
+  const user = texts.map((t, i) => `${i + 1}. ${t}`).join('\n');
+  const out = await callJson({ system, user, schema: GLOSS_SCHEMA, effort: 'low', maxTokens: 1500 });
+  return (out.items || []).filter(x => texts.includes(x.text) && x.ja);
+}
