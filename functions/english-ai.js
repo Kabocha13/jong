@@ -86,7 +86,7 @@ const FEEDBACK_SCHEMA = {
       type: 'array',
       items: {
         type: 'object', additionalProperties: false, required: ['wrong', 'right', 'type', 'note'],
-        properties: { wrong: { type: 'string' }, right: { type: 'string' }, type: { type: 'string', enum: Object.keys(ERROR_TYPES) }, note: { type: 'string' } }
+        properties: { wrong: { type: 'string' }, right: { type: 'string' }, type: { type: 'string', enum: Object.keys(ERROR_TYPES) }, note: { type: 'string', description: '日本語で1〜2文の短い文法の説明。なぜその形になるかを、ほかの場面にも使える決まりとして言う (例: 過去の出来事は動詞を過去形にする。go → went)' } }
       }
     },
     stuck: {
@@ -157,6 +157,7 @@ export async function feedbackFor({ task, transcripts, errors, focusType, savedP
     JP_NAMES,
     'Pick only 2-3 corrections from the provided agreed error list (never invent new ones). If a focus error type is given, prioritise it.',
     'Prefer errors that recur across the three attempts and that matter for being understood.',
+    'For each correction, note must be a short metalinguistic explanation in Japanese (1-2 sentences): state the general rule behind the correct form so the learner can apply it elsewhere, not just restate the fix.',
     'stuck: find up to 2 places where the learner clearly struggled to find words (restarts, abandoned phrases, very short or vague wording) and give two natural ways to say it.',
     'phraseCandidates: up to 3 short reusable chunks for this task the learner has not saved yet.',
     'Notes and contexts must be in Japanese; English examples must be natural spoken English at the learner’s level.'
@@ -259,4 +260,34 @@ export async function glossPhrases(texts) {
   const user = texts.map((t, i) => `${i + 1}. ${t}`).join('\n');
   const out = await callJson({ system, user, schema: GLOSS_SCHEMA, effort: 'low', maxTokens: 1500 });
   return (out.items || []).filter(x => texts.includes(x.text) && x.ja);
+}
+
+const CHAT_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['reply', 'wrong', 'right', 'note'],
+  properties: {
+    reply: { type: 'string', description: '相手役の英語の返事。2文まで。最後に相手への質問を1つ' },
+    wrong: { type: 'string', description: '直前の学習者の発言で言い直した部分 (発言のまま)。誤りが無ければ空文字' },
+    right: { type: 'string', description: '自然で正しい言い方 (返事の中で言い直した形)。誤りが無ければ空文字' },
+    note: { type: 'string', description: '日本語で1文の文法の説明。誤りが無ければ空文字' }
+  }
+};
+
+/** 3分の会話 (設計書 5.9) の相手役。誤りは言い直し (recast) で返し、会話は止めない */
+export async function chatTurn({ topic, turns }) {
+  const system = [
+    'You are a friendly conversation partner for a Japanese adult learner of English in a short 3-minute chat. Keep it natural and casual.',
+    JP_NAMES,
+    'Rules: at most 2 short sentences per turn, and end with one simple question so the learner keeps talking.',
+    'If the learner\'s last message has a grammar or word-choice error, reuse their meaning in your reply with the correct form (a recast), without pointing out the error or explaining. Report it in wrong/right/note. Ignore minor slips that a listener would not notice. If there is no such error, leave wrong, right and note empty.',
+    'Never switch to Japanese. Never teach.'
+  ].join('\n');
+  const history = turns.map(t => `${t.who === 'me' ? 'Learner' : 'You'}: ${t.text}`).join('\n');
+  const user = turns.length
+    ? `Topic (Japanese): ${topic}\n\nConversation so far:\n${history}\n\nWrite your next turn.`
+    : `Topic (Japanese): ${topic}\n\nStart the chat with one friendly opening question about the topic. Leave wrong, right and note empty.`;
+  const out = await callJson({ system, user, schema: CHAT_SCHEMA, effort: 'low', maxTokens: 1200 });
+  const recast = turns.length && out.wrong && out.right ? { wrong: out.wrong, right: out.right, note: out.note || '' } : null;
+  return { reply: String(out.reply || '').slice(0, 600), recast };
 }
