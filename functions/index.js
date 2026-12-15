@@ -1729,7 +1729,7 @@ export const updateAllData = onRequest({ region: 'asia-northeast1' }, async (req
           if (key === 'scores' && scoreWrites.scores.has(docId)) {
             payload.score = scoreWrites.scores.get(docId);
           }
-          // 永久Pro会員 (57.5〜。購入で買ったもの (購入は 63.x で廃止。買った人はそのまま)・58.3〜はトークンを持つ人) は、印を消さず、一般に戻されても Pro のままにする
+          // 永久Pro会員 (57.5〜。購入で買ったもの (購入は 63.1 で廃止。買った人はそのまま)・58.3〜はトークンを持つ人) は、印を消さず、一般に戻されても Pro のままにする
           if (key === 'scores' && existingById.get(docId)?.proForever === true) {
             payload.proForever = true;
             if (!payload.status || payload.status === 'none') payload.status = 'pro';
@@ -4172,6 +4172,8 @@ const CASINO_ACTIONS = {
   // 持ち込み・精算は 55.0 で無くした (開いたままの古い画面から呼ばれたときは読み込み直してもらう)
   enter: () => { throw new CasinoError(410, '55.0 で持ち込みは無くなりました (レートからそのまま賭けられます)。画面を読み込み直してください。'); },
   settle: () => { throw new CasinoError(410, '55.0 で精算は無くなりました (結果はそのままレートに入ります)。画面を読み込み直してください。'); },
+  shopStatus: () => { throw new CasinoError(410, '63.1 で「購入」は無くなりました。画面を読み込み直してください。'); },
+  shopBuy: () => { throw new CasinoError(410, '63.1 で「購入」は無くなりました。画面を読み込み直してください。'); },
   slotSpin: ({ uid, username, body }) => casinoSlotSpin(uid, username, body.bet),
   nrSpin: ({ uid, username, body }) => casinoNariagariSpin(uid, username, body.bet, body.layout),
   vgStatus: ({ uid }) => readVoyageStatus(uid).then(voyage => ({ voyage })),
