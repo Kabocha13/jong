@@ -116,3 +116,10 @@
 .en-quiz-cue { font-size: 1.3em; font-weight: 700; margin: 12px 0; }
 .en-quiz-input { width: 100%; box-sizing: border-box; margin: 8px 0; }
 .en-quiz-answer { font-size: 1.15em; }
+
+/* 文法の説明・3分の会話 (64.4〜) */
+.en-fix-note { margin: 2px 0 6px; font-size: 0.92em; }
+.en-recast { display: block; color: var(--ng); margin-top: 2px; }
+.en-short { margin: 8px 0; }
+#en-run .en-quit { position: absolute; top: 8px; right: 10px; width: auto; margin: 0; padding: 4px 8px; background: none; box-shadow: none; border: 0; min-height: 0; }
+.en-quiz-cue.en-quiz-wrong { color: var(--ng); }

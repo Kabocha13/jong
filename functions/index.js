@@ -148,10 +148,14 @@ import {
   answerQuiz,
   quizPick,
   phrasesWithoutJa,
-  setPhraseJa
+  setPhraseJa,
+  startChat,
+  recordChatTurn,
+  finishChat,
+  requireChat
 } from './english.js';
 import { SCENES as ENGLISH_SCENES } from './english-tasks.js';
-import { ERROR_TYPES, aiEnabled, annotateUtterance, draftTask, feedbackFor, glossPhrases, roleplayTurn } from './english-ai.js';
+import { ERROR_TYPES, aiEnabled, annotateUtterance, chatTurn, draftTask, feedbackFor, glossPhrases, roleplayTurn } from './english-ai.js';
 
 const app = admin.initializeApp();
 const db = getFirestore(app, 'q-jong');
@@ -4249,6 +4253,28 @@ export const english = onRequest({ region: 'asia-northeast1', timeoutSeconds: 12
         write = (st, nowMs) => { setPhraseJa(st, glosses); payload.quiz = startQuiz(st, nowMs); };
         break;
       }
+      case 'chatStart': {
+        // 3分の会話 (設計書 5.9)。AI の最初のひと言を作ってから記録する
+        if (!aiEnabled()) throw new EnglishError(409, 'AI が設定されていないので、3分の会話は使えません。');
+        let chat = null;
+        await runEnglishStep(uid, username, (st, nowMs) => { chat = startChat(st, nowMs, () => randomInt(1e9) / 1e9); });
+        const first = await chatTurn({ topic: chat.topic, turns: [] });
+        write = st => { payload.chat = recordChatTurn(st, { chatId: chat.id, reply: first.reply }); };
+        break;
+      }
+      case 'chatTurn': {
+        if (!aiEnabled()) throw new EnglishError(409, 'AI が設定されていません。');
+        const text = String(body.text || '').replace(/\s+/g, ' ').trim().slice(0, 600);
+        if (!text) throw new EnglishError(400, '何か話してください。');
+        const now = await readEnglish(uid, username);
+        const chat = requireChat(now, String(body.chatId || ''));
+        const r = await chatTurn({ topic: chat.topic, turns: [...chat.turns, { who: 'me', text }] });
+        write = st => { payload.chat = recordChatTurn(st, { chatId: chat.id, userText: text, reply: r.reply, recast: r.recast }); payload.recast = r.recast; };
+        break;
+      }
+      case 'chatEnd':
+        write = (st, nowMs) => { payload.chatResult = finishChat(st, { chatId: String(body.chatId || ''), nowMs }); };
+        break;
       case 'quizAnswer':
         write = (st, nowMs) => { payload.answer = answerQuiz(st, { quizId: String(body.quizId || ''), index: body.index, answer: body.answer, self: body.self === true ? true : body.self === false ? false : null, nowMs }); };
         break;
@@ -4279,7 +4305,7 @@ export const english = onRequest({ region: 'asia-northeast1', timeoutSeconds: 12
       default:
         throw new EnglishError(400, '不明な操作です。');
     }
-    if (action !== 'feedback' && action !== 'roleplay') recordPlayerPlay(username, '英語').catch(() => null);
+    if (!['feedback', 'roleplay', 'chatTurn'].includes(action)) recordPlayerPlay(username, '英語').catch(() => null);
     let state;
     let nowMs = Date.now();
     if (write) {

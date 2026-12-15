@@ -1,4 +1,4 @@
-# jong　　Ver64.3
+# jong　　Ver64.4
 
 **1.1** 出席簡易化アプリリリース
 
@@ -585,3 +585,5 @@ iOS アプリは `app/` (Capacitor。中身は本番のサイト https://q-jong.
 **64.2** 英語タブで練習するとアプリのレートがもらえるようにした。XP 1 につきレート 2、1日 (JST) 800 まで (functions/english.js の RATE_PER_XP・RATE_DAILY_CAP。量は englishRateGrant)。XP が増えた操作 (セッションの終了・定型句の保存・言い直し・ペア回) のたびに、Cloud Function english がトランザクションの中で XP の増分からレートを決めて players の score に足し、増減ログに source english で残す (レート推移グラフにも出る。貸し出しの変動の大きさからは除く)。無効な発話のある練習セットには XP が付かないので、レートも付かない。画面からレートは送れない。あわせて、実力の指標「英語レート」を通貨と紛らわしいので「英語力」に改名し (中身は同じ)、レベル欄に今日もらったレートと上限、結果画面にもらったレートを出す。設計書は 2.1 に追記。デプロイは functions, hosting (functions を先に)
 
 **64.3** 英語タブのペア回を廃止し、定型句クイズを追加した。定型句帳の「定型句クイズ (5問・2〜3分)」で、保存した句を日本語 (AI が句ごとに1回だけ作る。AI 未設定なら頭文字のヒント) を見て英語で言う (声か入力)。句ごとに箱0〜4を持ち、正解で次の箱・不正解で箱0、間隔 0・1・3・7・21日が過ぎた句を箱の小さい順に出す。正解1問 2 XP (XP が付くのは1日3回まで。レートは 64.2 のとおり XP の2倍)。英語力には反映しない。計算は functions/english.js (startQuiz・answerQuiz・quizPick・quizCorrect)、日本語は functions/english-ai.js の glossPhrases、Cloud Function english の操作は quizStart / quizAnswer。ペア回の操作 (pairCreate など)・PAIR_TASKS・画面を消した (english_pairs は rules で読み書き禁止のまま)。設計書は 5.7 を書き換え。デプロイは functions, hosting (functions を先に)
+
+**64.4** 英語タブで AI の使い方を3つ増やした。(1) 練習の事後フィードバックで指摘された誤りの正しい形を「直す表現」(english_state の fixes。同じ形は1つ・最大200) として残し、定型句クイズに混ぜる (前に言った誤りの文を見て正しく言い直す。ヒントに文法の説明と頭文字)。(2) 指摘ごとに日本語1〜2文の文法の説明 (なぜその形になるかの決まり) を付けて表示する。(3) 今日の練習の下に「3分の会話 (AI)」を追加。AI が相手役の雑談で、誤りは指摘せず正しい形で言い直して返し、終わったら言い直した箇所を一覧にして直す表現に入れる。発言3回以上で 10 XP (XP が付くのは1日3回まで)。AI 未設定のときは出さない。Cloud Function english の操作は chatStart / chatTurn / chatEnd、AI は functions/english-ai.js の chatTurn。設計書は 5.5・5.7 を更新、5.9 を追加。デプロイは functions, hosting (functions を先に)

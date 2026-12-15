@@ -276,11 +276,12 @@ export function replayRatings(measures) {
 export const XP = {
   set: 40, warmup: 10, retry: 15, phraseSave: 5, phraseSaveMax: 3, phraseReuse: 10, phraseReuseMax: 30, roleplay: 20,
   transfer: 30, retention: 30, baseline: 30, weekBonus: 50,
-  quiz: 2, quizPerDay: 3 // 定型句クイズ: 正解1問 2 XP、XP が付くのは1日3回まで (64.3〜)
+  quiz: 2, quizPerDay: 3, // 定型句クイズ: 正解1問 2 XP、XP が付くのは1日3回まで (64.3〜)
+  chat: 10, chatPerDay: 3 // 3分の会話: 発言3回以上で 10 XP、XP が付くのは1日3回まで (64.4〜)
 };
 export const XP_LABELS = {
   set: '反復セット', warmup: '短い復習', retry: '言い直し', phraseSave: '定型句の保存', phraseReuse: '定型句の再利用', roleplay: 'ロールプレイ達成',
-  transfer: '転移テスト', retention: '保持テスト', baseline: '基準録音', pair: 'ペア回', pairCorrection: 'ペア回の訂正', weekBonus: '週の目標達成', quiz: '定型句クイズ'
+  transfer: '転移テスト', retention: '保持テスト', baseline: '基準録音', pair: 'ペア回', pairCorrection: 'ペア回の訂正', weekBonus: '週の目標達成', quiz: '定型句クイズ', chat: '3分の会話'
 };
 
 // 練習で得た XP をアプリのレート (通貨) にして払う (64.2〜)。XP 1 につきレート RATE_PER_XP、1日 (JST) RATE_DAILY_CAP まで。
@@ -696,6 +697,7 @@ export function ratedUtterances(s) {
 export function applyAnnotation(state, sessionId, ai) {
   const s = requireSession(state, sessionId);
   s.ai = ai;
+  if (ai && Array.isArray(ai.corrections)) addFixes(state, ai.corrections, Date.now());
   const phrases = state.phrases.map(p => p.text);
   s.utterances.forEach(u => {
     const a = ai && ai.byUtterance ? ai.byUtterance[u.n] : null;
@@ -762,11 +764,13 @@ function similarity(text, target) {
 // ---------------------------------------------------------------
 // 定型句クイズ (64.3〜。設計書 5.7)
 //   保存した定型句を、日本語 (無ければ頭文字のヒント) を見て英語で言う。5問・2〜3分。
-//   句ごとに箱 (0〜4) を持ち、正解で次の箱・不正解で箱0へ。箱ごとの間隔だけ空けてから出す (分散した想起練習)
+//   64.4〜: 練習・3分の会話で指摘された誤り (state.fixes) も、正しい形で言い直す問題として混ぜる。
+//   句・誤りごとに箱 (0〜4) を持ち、正解で次の箱・不正解で箱0へ。箱ごとの間隔だけ空けてから出す (分散した想起練習)
 // ---------------------------------------------------------------
 export const QUIZ_SIZE = 5;
 export const QUIZ_MIN_PHRASES = 3;
 export const QUIZ_BOX_DAYS = [0, 1, 3, 7, 21];
+const MAX_FIXES = 200;
 
 /** 頭文字だけ残したヒント。"Would it be possible to …" → "W____ i_ b_ p_______ t_ …" */
 export function quizHint(text) {
@@ -785,21 +789,47 @@ function phraseDue(p, nowMs) {
   return !p.quizDue || Date.parse(p.quizDue) <= nowMs;
 }
 
-/** 出す句を選ぶ: 時期の来た句を箱の小さい順・古い順に。足りなければ時期の近い句で埋める */
+/** クイズに出せるもの: 定型句 (k 'p') と指摘された誤り (k 'f') */
+function quizPool(state) {
+  return [
+    ...state.phrases.filter(p => normalizePhrase(p.text)).map(ref => ({ k: 'p', ref })),
+    ...(state.fixes || []).filter(f => normalizePhrase(f.text)).map(ref => ({ k: 'f', ref }))
+  ];
+}
+
+function quizRef(state, item) {
+  const list = item.k === 'f' ? (state.fixes || []) : state.phrases;
+  return list.find(x => x.text === item.text) || null;
+}
+
+/** 出す問題を選ぶ: 時期の来たものを箱の小さい順・古い順に。足りなければ時期の近いもので埋める */
 export function quizPick(state, nowMs, n = QUIZ_SIZE) {
-  const list = state.phrases.filter(p => normalizePhrase(p.text));
-  const byBox = (a, b) => (a.quizBox || 0) - (b.quizBox || 0) || Date.parse(a.quizAt || a.at) - Date.parse(b.quizAt || b.at);
-  const due = list.filter(p => phraseDue(p, nowMs)).sort(byBox);
-  const later = list.filter(p => !phraseDue(p, nowMs)).sort((a, b) => Date.parse(a.quizDue) - Date.parse(b.quizDue));
-  return [...due, ...later].slice(0, n).map(p => p.text);
+  const list = quizPool(state);
+  const byBox = (a, b) => (a.ref.quizBox || 0) - (b.ref.quizBox || 0) || Date.parse(a.ref.quizAt || a.ref.at) - Date.parse(b.ref.quizAt || b.ref.at);
+  const due = list.filter(x => phraseDue(x.ref, nowMs)).sort(byBox);
+  const later = list.filter(x => !phraseDue(x.ref, nowMs)).sort((a, b) => Date.parse(a.ref.quizDue) - Date.parse(b.ref.quizDue));
+  return [...due, ...later].slice(0, n).map(x => ({ k: x.k, text: x.ref.text }));
+}
+
+/** 指摘された誤りをクイズの材料に足す (同じ正しい形は1つだけ) */
+export function addFixes(state, corrections, nowMs) {
+  state.fixes = Array.isArray(state.fixes) ? state.fixes : [];
+  (corrections || []).forEach(c => {
+    const text = String(c.right || '').replace(/\s+/g, ' ').trim().slice(0, 160);
+    const wrong = String(c.wrong || '').replace(/\s+/g, ' ').trim().slice(0, 160);
+    if (!normalizePhrase(text) || normalizePhrase(text) === normalizePhrase(wrong)) return;
+    if (state.fixes.some(f => normalizePhrase(f.text) === normalizePhrase(text))) return;
+    state.fixes.unshift({ text, wrong, note: String(c.note || '').slice(0, 200), type: c.type || null, at: new Date(nowMs).toISOString() });
+  });
+  state.fixes = state.fixes.slice(0, MAX_FIXES);
 }
 
 export function startQuiz(state, nowMs) {
-  if (state.phrases.length < QUIZ_MIN_PHRASES) throw new EnglishError(409, `定型句を${QUIZ_MIN_PHRASES}つ以上保存すると、クイズができます。`);
-  const texts = quizPick(state, nowMs);
+  if (quizPool(state).length < QUIZ_MIN_PHRASES) throw new EnglishError(409, `定型句か直す表現が${QUIZ_MIN_PHRASES}つ以上たまると、クイズができます。`);
+  const items = quizPick(state, nowMs);
   const day = jstDay(nowMs);
   const count = state.quizDay && state.quizDay.day === day ? state.quizDay.count : 0;
-  state.quiz = { id: `q${nowMs.toString(36)}`, at: new Date(nowMs).toISOString(), texts, results: [], xp: count < XP.quizPerDay };
+  state.quiz = { id: `q${nowMs.toString(36)}`, at: new Date(nowMs).toISOString(), items, results: [], xp: count < XP.quizPerDay };
   state.quizDay = { day, count: count + 1 };
   return publicQuiz(state);
 }
@@ -807,13 +837,15 @@ export function startQuiz(state, nowMs) {
 /** 画面に渡す形 (答えは渡さない) */
 export function publicQuiz(state) {
   const q = state.quiz;
-  if (!q) return null;
+  if (!q || !Array.isArray(q.items)) return null;
   return {
     id: q.id,
     xp: q.xp,
-    items: q.texts.map(t => {
-      const p = state.phrases.find(x => x.text === t) || {};
-      return { ja: p.ja || null, hint: quizHint(t) };
+    items: q.items.map(it => {
+      const r = quizRef(state, it) || {};
+      return it.k === 'f'
+        ? { kind: 'fix', wrong: r.wrong || '', note: r.note || '', hint: quizHint(it.text) }
+        : { kind: 'phrase', ja: r.ja || null, hint: quizHint(it.text) };
     }),
     results: q.results
   };
@@ -822,18 +854,18 @@ export function publicQuiz(state) {
 /** 1問の答え。self は文字起こしが使えないときの本人の判定 (true/false) */
 export function answerQuiz(state, { quizId, index, answer, self = null, nowMs }) {
   const q = state.quiz;
-  if (!q || q.id !== quizId) throw new EnglishError(409, 'クイズが見つかりません。もう一度始めてください。');
+  if (!q || q.id !== quizId || !Array.isArray(q.items)) throw new EnglishError(409, 'クイズが見つかりません。もう一度始めてください。');
   const i = Number(index);
-  if (!Number.isInteger(i) || i < 0 || i >= q.texts.length) throw new EnglishError(400, '問題の番号が正しくありません。');
-  if (q.results[i]) return { ...q.results[i], text: q.texts[i] };
-  const text = q.texts[i];
+  if (!Number.isInteger(i) || i < 0 || i >= q.items.length) throw new EnglishError(400, '問題の番号が正しくありません。');
+  const text = q.items[i].text;
+  if (q.results[i]) return { ...q.results[i], text };
   const clean = String(answer || '').slice(0, 400);
   const correct = clean.trim() ? quizCorrect(clean, text) : self === true;
-  const p = state.phrases.find(x => x.text === text);
-  if (p) {
-    p.quizBox = correct ? Math.min(QUIZ_BOX_DAYS.length - 1, (p.quizBox || 0) + 1) : 0;
-    p.quizDue = new Date(nowMs + QUIZ_BOX_DAYS[p.quizBox] * DAY).toISOString();
-    p.quizAt = new Date(nowMs).toISOString();
+  const r = quizRef(state, q.items[i]);
+  if (r) {
+    r.quizBox = correct ? Math.min(QUIZ_BOX_DAYS.length - 1, (r.quizBox || 0) + 1) : 0;
+    r.quizDue = new Date(nowMs + QUIZ_BOX_DAYS[r.quizBox] * DAY).toISOString();
+    r.quizAt = new Date(nowMs).toISOString();
   }
   q.results[i] = { correct, answer: clean };
   if (correct && q.xp) {
@@ -841,13 +873,13 @@ export function answerQuiz(state, { quizId, index, answer, self = null, nowMs })
     state.xpLog.unshift({ at: new Date(nowMs).toISOString(), key: 'quiz', amount: XP.quiz });
     state.xpLog = state.xpLog.slice(0, MAX_LOG);
   }
-  if (q.results.filter(Boolean).length >= q.texts.length) state.quiz = null;
-  return { correct, answer: clean, text };
+  if (q.results.filter(Boolean).length >= q.items.length) state.quiz = null;
+  return { correct, answer: clean, text, note: r && q.items[i].k === 'f' ? r.note || '' : '' };
 }
 
-/** 日本語訳の無い句 (AI で付ける対象) */
-export function phrasesWithoutJa(state, texts) {
-  return texts.filter(t => { const p = state.phrases.find(x => x.text === t); return p && !p.ja; });
+/** 日本語訳の無い定型句 (AI で付ける対象) */
+export function phrasesWithoutJa(state, items) {
+  return items.filter(it => it.k === 'p').map(it => it.text).filter(t => { const p = state.phrases.find(x => x.text === t); return p && !p.ja; });
 }
 
 export function setPhraseJa(state, pairs) {
@@ -855,6 +887,61 @@ export function setPhraseJa(state, pairs) {
     const p = state.phrases.find(x => x.text === text);
     if (p && ja) p.ja = String(ja).slice(0, 120);
   });
+}
+
+// ---------------------------------------------------------------
+// 3分の会話 (64.4〜。設計書 5.9)
+//   AI が相手役の雑談。学習者の誤りは言い直し (recast) で自然に返し、言い直した箇所はクイズの材料 (fixes) に足す。
+//   AI が使えるときだけ。学習者の発言が3回以上で XP、XP が付くのは1日3回まで
+// ---------------------------------------------------------------
+export const CHAT_SEC = 180;
+export const CHAT_MIN_TURNS = 3;
+export const CHAT_TOPICS = [
+  '週末の予定', '最近食べたもの', '好きな季節', '最近見た映画や動画', '仕事や学校の一日', '行ってみたい場所',
+  '子どものころの思い出', '最近買ったもの', '休みの日の過ごし方', '好きな音楽', 'よく使うアプリ', '最近うれしかったこと',
+  '地元のおすすめ', '料理', 'スポーツ', '朝の習慣', '旅行の失敗談', '最近覚えたこと'
+];
+
+export function startChat(state, nowMs, random = Math.random) {
+  const recent = new Set((state.chatTopics || []).slice(-6));
+  const pool = CHAT_TOPICS.filter(t => !recent.has(t));
+  const topic = (pool.length ? pool : CHAT_TOPICS)[Math.floor(random() * (pool.length ? pool : CHAT_TOPICS).length)];
+  state.chatTopics = [...(state.chatTopics || []), topic].slice(-20);
+  state.chat = { id: `c${nowMs.toString(36)}`, at: new Date(nowMs).toISOString(), topic, turns: [], recasts: [] };
+  return state.chat;
+}
+
+export function requireChat(state, chatId) {
+  if (!state.chat || state.chat.id !== chatId) throw new EnglishError(409, '会話が見つかりません。もう一度始めてください。');
+  return state.chat;
+}
+
+/** 1往復を記録する (userText が空なら AI の最初のひと言だけ) */
+export function recordChatTurn(state, { chatId, userText, reply, recast }) {
+  const c = requireChat(state, chatId);
+  if (c.turns.length >= 40) throw new EnglishError(409, 'この会話はここまでです。終えてください。');
+  if (userText) c.turns.push({ who: 'me', text: String(userText).slice(0, 600) });
+  if (reply) c.turns.push({ who: 'ai', text: String(reply).slice(0, 600) });
+  if (recast && recast.right && recast.wrong) c.recasts.push({ wrong: String(recast.wrong).slice(0, 160), right: String(recast.right).slice(0, 160), note: String(recast.note || '').slice(0, 200) });
+  return c;
+}
+
+export function finishChat(state, { chatId, nowMs }) {
+  const c = requireChat(state, chatId);
+  const mine = c.turns.filter(t => t.who === 'me').length;
+  const day = jstDay(nowMs);
+  const count = state.chatDay && state.chatDay.day === day ? state.chatDay.count : 0;
+  let xp = 0;
+  if (mine >= CHAT_MIN_TURNS && count < XP.chatPerDay) {
+    xp = XP.chat;
+    state.chatDay = { day, count: count + 1 };
+    state.xp += xp;
+    state.xpLog.unshift({ at: new Date(nowMs).toISOString(), key: 'chat', amount: xp });
+    state.xpLog = state.xpLog.slice(0, MAX_LOG);
+  }
+  addFixes(state, c.recasts, nowMs);
+  state.chat = null;
+  return { xp, turns: mine, recasts: c.recasts, topic: c.topic };
 }
 
 export function recordRoleplayTurn(state, { sessionId, userText, reply, achieved, done, nowMs }) {
@@ -1179,9 +1266,15 @@ export function statusView(state, { nowMs, aiEnabled, username }) {
     rate: rateToday(state, nowMs),
     quiz: {
       current: publicQuiz(state),
-      due: state.phrases.filter(p => phraseDue(p, nowMs)).length,
+      due: quizPool(state).filter(x => phraseDue(x.ref, nowMs)).length,
+      pool: quizPool(state).length,
+      fixes: (state.fixes || []).length,
       min: QUIZ_MIN_PHRASES,
       xpLeft: Math.max(0, XP.quizPerDay - (state.quizDay && state.quizDay.day === jstDay(nowMs) ? state.quizDay.count : 0))
+    },
+    chat: {
+      sec: CHAT_SEC,
+      xpLeft: Math.max(0, XP.chatPerDay - (state.chatDay && state.chatDay.day === jstDay(nowMs) ? state.chatDay.count : 0))
     },
     xpLog: state.xpLog.slice(0, 20),
     week: state.week,

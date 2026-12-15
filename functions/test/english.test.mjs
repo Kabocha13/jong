@@ -124,7 +124,7 @@ test('定型句クイズ: 判定・箱・XP の上限', () => {
   assert.equal(q.items.length, 4);
   assert.ok(q.items.every(it => it.hint && !('text' in it)));
   const xp0 = st.xp;
-  const target = st.quiz.texts[0];
+  const target = st.quiz.items[0].text;
   const ok = E.answerQuiz(st, { quizId: q.id, index: 0, answer: target.replace('…', 'come tomorrow'), nowMs: t0 });
   assert.equal(ok.correct, true);
   assert.equal(st.xp, xp0 + E.XP.quiz);
@@ -132,11 +132,30 @@ test('定型句クイズ: 判定・箱・XP の上限', () => {
   assert.equal(p.quizBox, 1);
   const ng = E.answerQuiz(st, { quizId: q.id, index: 1, answer: 'something else entirely', nowMs: t0 });
   assert.equal(ng.correct, false);
-  assert.equal(st.phrases.find(x => x.text === st.quiz.texts[1]).quizBox, 0);
+  assert.equal(st.phrases.find(x => x.text === st.quiz.items[1].text).quizBox, 0);
   // 正解した句は1日後まで後回し
-  assert.notEqual(E.quizPick(st, t0 + 1000)[0], target);
+  assert.notEqual(E.quizPick(st, t0 + 1000)[0].text, target);
   // 4回目以降のクイズは XP なし
   E.startQuiz(st, t0); E.startQuiz(st, t0);
   const q4 = E.startQuiz(st, t0);
   assert.equal(q4.xp, false);
+});
+
+test('指摘された誤りがクイズに入り、3分の会話の言い直しも足される', () => {
+  const t0 = Date.parse('2026-12-15T03:00:00Z');
+  const st = E.emptyState('t', t0);
+  E.addFixes(st, [{ wrong: 'I go there yesterday', right: 'I went there yesterday', note: '過去のことは過去形', type: 'verb_form' }, { wrong: 'same', right: 'same' }], t0);
+  E.addFixes(st, [{ wrong: 'x', right: 'I went there yesterday.' }], t0);
+  assert.equal(st.fixes.length, 1);
+  const c = E.startChat(st, t0, () => 0);
+  E.recordChatTurn(st, { chatId: c.id, reply: 'Hi! What did you do last weekend?' });
+  ['I goed to Kyoto', 'It was fun', 'I eat many food'].forEach((t, i) => E.recordChatTurn(st, { chatId: c.id, userText: t, reply: 'Nice.', recast: i === 0 ? { wrong: 'I goed to Kyoto', right: 'I went to Kyoto', note: 'go の過去形は went' } : null }));
+  const r = E.finishChat(st, { chatId: c.id, nowMs: t0 });
+  assert.equal(r.xp, E.XP.chat);
+  assert.equal(st.fixes.length, 2);
+  assert.equal(st.chat, null);
+  const q = E.startQuiz(Object.assign(st, { phrases: [{ text: 'To be honest, …', at: new Date(t0).toISOString() }] }), t0);
+  assert.equal(q.items.length, 3);
+  const fix = q.items.find(it => it.kind === 'fix');
+  assert.ok(fix.wrong && fix.hint);
 });

@@ -3,7 +3,7 @@
 //   測定 (転移テスト・保持テスト・基準録音) は準備1分 (保持テストは無し) → 2分
 //   ユーザーが入れた文字や文字起こしは textContent でだけ画面に出す (innerHTML は使わない)
 
-import { analyzeFrames, primeSpeech, recordingSupported, speak, speechRecognitionSupported, startRecording } from './english-audio.js?v=64.3';
+import { analyzeFrames, primeSpeech, recordingSupported, speak, speechRecognitionSupported, startRecording } from './english-audio.js?v=64.4';
 
 const $ = id => document.getElementById(id);
 
@@ -112,6 +112,9 @@ function renderPlan() {
     const go = h('button', { type: 'button', class: 'action-button en-go', disabled: !(p.measure || p.session) || !recordingSupported(), onclick: () => { primeSpeech(); runToday(); } },
         p.measure ? '測定から始める' : '練習を始める');
     items.push(go);
+    if (data.aiEnabled && data.chat) items.push(h('div', { class: 'en-short' },
+        h('button', { type: 'button', class: 'action-button secondary-button w-auto', onclick: () => { primeSpeech(); runChat(); } }, '3分の会話 (AI)'),
+        h('small', {}, ` 短い雑談。誤りは AI が言い直して返し、クイズにも入ります${data.chat.xpLeft ? `・XP が付くのは今日あと${data.chat.xpLeft}回` : ''}`)));
     if (!recordingSupported()) items.push(h('p', { class: 'en-warn' }, 'この端末・ブラウザでは録音ができません。Safari か Chrome の最新版で開いてください (アプリの場合は最新版に更新してください)。'));
     const goal = data.goal;
     items.push(h('p', { class: 'en-week' }, `今週 ${data.week.sessions} / ${goal} 回`, data.week.bonus ? ' (達成 +50 XP)' : '', data.week.transferDone ? '・転移テスト済み' : ''));
@@ -194,11 +197,11 @@ function renderAdapt() {
 function renderPhrases() {
     $('en-phrase-count').textContent = `${data.phrases.length} 句`;
     const q = data.quiz || {};
-    clear($('en-quiz'), data.phrases.length >= (q.min || 3)
+    clear($('en-quiz'), (q.pool ?? data.phrases.length) >= (q.min || 3)
         ? h('div', { class: 'en-quiz-start' },
             h('button', { type: 'button', class: 'action-button w-auto', onclick: () => { primeSpeech(); runQuiz(); } }, '定型句クイズ (5問・2〜3分)'),
-            h('small', {}, ` 復習の時期: ${q.due || 0} 句${q.xpLeft ? `・XP が付くのは今日あと${q.xpLeft}回` : '・今日の XP は付きません (練習にはなります)'}`))
-        : h('p', { class: 'en-muted' }, `定型句を${q.min || 3}つ以上保存すると、日本語を見て英語で言うクイズができます。`));
+            h('small', {}, ` 復習の時期: ${q.due || 0} 問 (定型句 ${data.phrases.length}・直す表現 ${q.fixes || 0})${q.xpLeft ? `・XP が付くのは今日あと${q.xpLeft}回` : '・今日の XP は付きません (練習にはなります)'}`))
+        : h('p', { class: 'en-muted' }, `定型句か直す表現 (練習で指摘された誤り) が${q.min || 3}つ以上たまると、クイズができます。`));
     clear($('en-phrases'), data.phrases.slice(0, 80).map(p => h('li', {},
         h('button', { type: 'button', class: 'en-say', 'aria-label': '読み上げる', onclick: () => { primeSpeech(); speak(p.text); } }, '▶'),
         h('span', { class: 'en-phrase-text' }, p.text),
@@ -311,6 +314,7 @@ function quizItem(quiz, i, it) {
                 h('p', { class: r.correct ? 'en-up' : 'en-down' }, r.correct ? '正解' : 'もう少し'),
                 h('p', { class: 'en-quiz-answer' }, h('button', { type: 'button', class: 'en-say', 'aria-label': '読み上げる', onclick: () => { primeSpeech(); speak(r.text); } }, '▶'), ' ', r.text),
                 r.answer ? h('p', { class: 'en-muted' }, `あなた: ${r.answer}`) : null,
+                r.note ? h('p', { class: 'en-fix-note' }, r.note) : null,
                 h('div', { class: 'en-choices' }, h('button', { type: 'button', class: 'action-button w-auto', onclick: () => resolve(r) }, i + 1 < quiz.items.length ? '次へ' : '結果へ')));
         };
         mic.onclick = async () => {
@@ -330,11 +334,92 @@ function quizItem(quiz, i, it) {
         send.onclick = () => { if (input.value.trim()) submit(); else toast('答えを言うか入力してください。'); };
         dunno.onclick = () => submit(false);
         runView(h('p', { class: 'en-step' }, `定型句クイズ ${i + 1}/${quiz.items.length}`),
-            h('p', { class: 'en-quiz-cue' }, it.ja || it.hint),
-            it.ja ? h('details', { class: 'en-details' }, h('summary', {}, 'ヒント (頭文字)'), h('p', {}, it.hint)) : h('p', { class: 'en-muted' }, '頭文字のヒントを見て、英語の句を言ってください。'),
+            ...(it.kind === 'fix'
+                ? [h('p', { class: 'en-muted' }, '前に言った文を、正しく言い直してください。'), h('p', { class: 'en-quiz-cue en-quiz-wrong' }, it.wrong),
+                    h('details', { class: 'en-details' }, h('summary', {}, 'ヒント'), it.note ? h('p', {}, it.note) : null, h('p', {}, it.hint))]
+                : [h('p', { class: 'en-quiz-cue' }, it.ja || it.hint),
+                    it.ja ? h('details', { class: 'en-details' }, h('summary', {}, 'ヒント (頭文字)'), h('p', {}, it.hint)) : h('p', { class: 'en-muted' }, '頭文字のヒントを見て、英語の句を言ってください。')]),
             input, h('div', { class: 'en-choices' }, mic, send, dunno),
             h('button', { type: 'button', class: 'en-link en-quit', onclick: () => { if (rec) rec.cancel(); resolve(null); } }, 'やめる'));
     });
+}
+
+// ---------------------------------------------------------------
+// 3分の会話 (設計書 5.9): AI が相手役の雑談。誤りは言い直しで返し、終わったら言い直しを一覧にする
+// ---------------------------------------------------------------
+async function runChat() {
+    let res;
+    try { res = await api('chatStart', {}); } catch (e) { toast(e.message, 'error'); return; }
+    const chat = res.chat;
+    const log = h('div', { class: 'en-chat' });
+    const input = h('textarea', { rows: 2, placeholder: '声で答えるか、文字で入力', class: 'en-reply' });
+    const mic = h('button', { type: 'button', class: 'action-button secondary-button w-auto' }, '🎤 話す');
+    const send = h('button', { type: 'button', class: 'action-button w-auto' }, '送る');
+    const end = h('button', { type: 'button', class: 'en-link' }, '会話を終える');
+    const timer = h('p', { class: 'en-timer' });
+    const add = (who, text, extra = null) => {
+        log.append(h('p', { class: `en-bubble ${who}` }, text, extra));
+        log.scrollTop = log.scrollHeight;
+    };
+    runView(h('p', { class: 'en-step' }, `3分の会話: ${chat.topic}`),
+        h('p', { class: 'en-muted' }, '気軽に話してください。誤りがあると、AI が正しい形で言い直して返します (赤い印)。'),
+        timer, log, input, h('div', { class: 'en-choices' }, mic, send), end);
+    const last = chat.turns[chat.turns.length - 1];
+    if (last) { add('ai', last.text); speak(last.text); }
+    const done = new Promise(resolve => {
+        end.onclick = () => resolve('end');
+        countdown(data.chat?.sec || 180, timer).then(() => resolve('time'));
+    });
+    let recording = null;
+    mic.onclick = async () => {
+        primeSpeech();
+        if (recording) {
+            mic.disabled = true;
+            const out = await recording.stop();
+            recording = null;
+            mic.textContent = '🎤 話す';
+            mic.disabled = false;
+            input.value = `${input.value} ${out.transcript}`.trim();
+            if (input.value) { input.focus(); toast('聞き取りを確認し、違えば直してから送ってください。'); }
+            return;
+        }
+        try {
+            recording = await startRecording({ onTranscript: t => { input.value = t; } });
+            mic.textContent = '■ 止める';
+        } catch (e) { toast('マイクを使えませんでした。文字で答えてください。', 'error'); }
+    };
+    let busy = false;
+    send.onclick = async () => {
+        const text = input.value.trim();
+        if (!text || busy) return;
+        busy = true;
+        send.disabled = true;
+        input.value = '';
+        add('me', text);
+        try {
+            const r = await api('chatTurn', { chatId: chat.id, text });
+            const turns = r.chat.turns;
+            const reply = turns[turns.length - 1].text;
+            add('ai', reply, r.recast ? h('small', { class: 'en-recast' }, ` ✎ ${r.recast.wrong} → ${r.recast.right}`) : null);
+            speak(reply);
+        } catch (e) { toast(e.message, 'error'); }
+        busy = false;
+        send.disabled = false;
+    };
+    await done;
+    if (recording) { recording.cancel(); recording = null; }
+    if (run.cancel) run.cancel();
+    let result;
+    try { result = (await api('chatEnd', { chatId: chat.id })).chatResult; } catch (e) { toast(e.message, 'error'); await reload(); return; }
+    await choose([h('p', { class: 'en-step' }, '3分の会話の結果'),
+        h('p', {}, `話した回数 ${result.turns} 回`, result.xp ? `・XP +${result.xp} (レートも付きます)` : result.turns < 3 ? '・3回以上話すと XP が付きます' : ''),
+        result.recasts.length ? [h('h3', {}, 'AI が言い直したところ'), h('ul', { class: 'en-fixes' }, result.recasts.map(c => h('li', {},
+            h('span', { class: 'en-wrong' }, c.wrong), ' → ', h('b', { class: 'en-right' }, c.right), ' ',
+            h('button', { type: 'button', class: 'en-say', onclick: () => speak(c.right) }, '▶'),
+            c.note ? h('p', { class: 'en-fix-note' }, c.note) : null))),
+            h('p', { class: 'en-muted' }, 'これらは定型句クイズに入ります。')] : h('p', { class: 'en-muted' }, '言い直されたところはありませんでした。')],
+    [['ホームへ', 'home']]);
+    await reload();
 }
 
 // ---------------------------------------------------------------
@@ -594,7 +679,9 @@ async function feedbackStep(s, task, u1, u3) {
             fb.corrections.length ? h('ul', { class: 'en-fixes' }, fb.corrections.map(c => h('li', {},
                 h('span', { class: 'en-wrong' }, c.wrong), ' → ', h('b', { class: 'en-right' }, c.right), ' ',
                 h('button', { type: 'button', class: 'en-say', onclick: () => speak(c.right) }, '▶'),
-                h('small', {}, ` ${data.errorTypes?.[c.type] || ''} ${c.note}`)))) : h('p', {}, '目立つ誤りはありませんでした。'));
+                h('small', {}, ` ${data.errorTypes?.[c.type] || ''}`),
+                c.note ? h('p', { class: 'en-fix-note' }, c.note) : null))) : h('p', {}, '目立つ誤りはありませんでした。'),
+            fb.corrections.length ? h('p', { class: 'en-muted' }, '直すところは定型句クイズにも入ります。') : null);
         if (fb.stuck.length) content.push(h('h3', {}, '詰まったところの言い方'), h('ul', { class: 'en-stuck' }, fb.stuck.map(st => h('li', {}, h('p', {}, st.context),
             st.options.map(o => h('p', {}, h('button', { type: 'button', class: 'en-say', onclick: () => speak(o) }, '▶'), ' ', o, ' ', saveBtn(o)))))),
         h('p', { class: 'en-muted' }, '2通りのうち、自分が使いたい方を1つ保存してください。'));
