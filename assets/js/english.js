@@ -2,13 +2,13 @@
 //   ホーム (英会話レベル・今日のおすすめ・通常テスト・試験・レッスン一覧・学習の記録)、レッスン動画、テスト・試験、結果。
 //   採点・レベル・レートはすべて Cloud Function (english) が決める。画面は返ってきた記録を描くだけ。
 //   ログインしていない人 (ゲスト) はレッスン動画だけ見られる (記録・レートは無し)。
-import { ENGLISH_LESSONS, englishLessonEstimateMs, englishSpeechRate } from './english-lessons.js?v=63.0';
-import { C, SCENE_LABELS, drawThumb } from './english-scenes.js?v=63.0';
-import { createPlayer, speak, loadVoices } from './english-player.js?v=63.0';
+import { ENGLISH_LESSONS, englishLessonEstimateMs, englishSpeechRate } from './english-lessons.js?v=63.1';
+import { C, SCENE_LABELS, drawThumb } from './english-scenes.js?v=63.1';
+import { createPlayer, speak, loadVoices } from './english-player.js?v=63.1';
 import {
     burstAtElement, callout, countTo, fireBurst, fireRain, flash, initBackground, initBurst,
     pulseBackground, setBackgroundMood, sfx, warp
-} from './english-fx.js?v=63.0';
+} from './english-fx.js?v=63.1';
 
 const TYPE_INFO = {
     reply: { en: 'LISTEN & REPLY', ja: '聞いて応える', skill: '応答' },

@@ -1,15 +1,22 @@
-// Firestore の整理 (63.1)。廃止した機能のコレクションと、もう読まない項目を消す。
+// Firestore の整理 (63.1)。廃止した機能の中身を持ち主へ返し、コレクションと、もう読まない項目を消す。
 //
 //   node tools/cleanup-firestore.mjs           # 確認だけ (何を消すか・返すかを数えて出す。書き込まない)
 //   node tools/cleanup-firestore.mjs --apply   # 反映する
 //
 // 認証は Application Default Credentials を使う
 // (gcloud auth application-default login か GOOGLE_APPLICATION_CREDENTIALS=鍵.json)。
-// 先に functions を 63.1 にデプロイしてから走らせる (古いサーバーが消したコレクションへ書き戻さないように)。
-// 何度走らせても同じ結果になる (返金は point_history の印で二重に返さない)。
+// 順番: functions を 63.1 にデプロイ → このスクリプト (確認 → --apply) → hosting → firestore。
+//   functions が先なのは、63.1 のサーバーが lotteries・gift_codes を読み書きせず、古い画面からの保存も断るから
+//   (hosting を先に出すと、62.x のサーバーが「lotteries の無い保存」を受けて宝くじを全部消してしまい、返す元が無くなる)。
+// 何度走らせても同じ結果になる (返したら宝くじ・航海のドキュメントに印を付け、二重に返さない)。
+// 終わったら管理画面の「📈 レート推移グラフ」から作り直す。
 //
 // やること
-//   1. 廃止した機能の中身を返す (__REFUNDS__)
+//   1. 廃止した機能の中身を返す
+//      宝くじ: 結果発表の前の券は払った額 (売却と同じ。unitPrice × 枚数、unitPrice の無い 57.1 までの券は
+//              ticketPrice × いまの会員の割引) を返す。発表のあとで受け取っていない当たりは当せん金を払う。外れは何もしない。
+//      航海: 最終秘宝 (treasureCents) と、誰も当てていないジャックポット (jpCents) を、12/22 の山分けと同じく
+//            周回数で割って払う (1人ぶんは切り捨て。12/22 の山分けが済んでいたら最終秘宝は払わない)。
 //   2. 廃止した機能のコレクションを丸ごと消す (OBSOLETE_COLLECTIONS)
 //   3. players・casino_accounts から、もう読まない項目を消す (OBSOLETE_FIELDS)
 //   4. どれにも当てはまらない知らないコレクションは名前と件数を出すだけ (消さない)
@@ -43,14 +50,20 @@ const OBSOLETE_COLLECTIONS = [
   ['quiz_tables', '早押しクイズ (62.0 で廃止)'],
   ['quiz_public', '早押しクイズ (62.0 で廃止)'],
   ['aikankaku_players', 'AIカンカク (55.1 で廃止)'],
-  ['aikankaku_days', 'AIカンカク (55.1 で廃止。精算していない日が残っていたら消さない)']
-  /* __OBSOLETE_63_1__ */
+  ['aikankaku_days', 'AIカンカク (55.1 で廃止。精算していない日が残っていたら消さない)'],
+  ['holdem_hole', 'テキサスホールデム (52.0 で廃止)'],
+  ['voyage_notices', '航海の章の知らせ (54.2 から使っていない)'],
+  ['voyage_public', '航海 (63.1 で廃止。払い終えてから消す)'],
+  ['voyage_players', '航海 (63.1 で廃止。払い終えてから消す)'],
+  ['lotteries', '宝くじ (63.1 で廃止。返し終えてから消す)'],
+  ['gift_codes', 'プレゼントコード (63.1 で廃止。残高は持たない)']
 ];
 
 // もう読まない項目。{ コレクション: [項目] }
 const OBSOLETE_FIELDS = {
-  casino_accounts: ['skRounds', 'skRecent', 'qzRounds', 'qzCorrect', 'qzRecent']
-  /* __FIELDS_63_1__ */
+  casino_accounts: ['skRounds', 'skRecent', 'qzRounds', 'qzCorrect', 'qzRecent', 'vgRolls', 'vgRecent'],
+  // ログインボーナス (63.1 で廃止)
+  players: ['lastBonusDate', 'lastBonusTime', 'dailyProbability', 'accumulatedProbability', 'dailyPressCount']
 };
 
 initializeApp({ projectId: PROJECT_ID });
@@ -95,12 +108,155 @@ async function cleanFields() {
   }
 }
 
-/* __REFUNDS__ */
+const ACTOR = 'cleanup_63_1';
+const RATE_EXCLUDED_PLAYERS = new Set(['3mahjong']);
+let refundFailures = 0;
+
+function normalizeRate(value) {
+  const number = Number(value);
+  return Math.max(0, Math.round(Number.isFinite(number) ? number : 0));
+}
+
+/** functions/index.js の rateHistoryDocId と同じ形 */
+function rateHistoryDocId(playerName, at) {
+  return encodeURIComponent(`ph_${at}_${playerName}_${Math.random().toString(36).slice(2, 8)}`)
+    .replace(/\./g, '%2E')
+    .replace(/\//g, '%2F');
+}
+
+const yen = n => n.toLocaleString('ja-JP');
+
+/**
+ * 1人ぶんを払う。markRef のドキュメントの markField.<key> が付いていれば払わない (2回目は何もしない)。
+ * 払ったら players の score・point_history・印をまとめて1つのトランザクションで書く
+ */
+async function payOne({ player, amount, source, reason, markRef, markField, key }) {
+  if (!APPLY || amount <= 0) return;
+  try {
+    await db.runTransaction(async transaction => {
+      const [markDoc, playerSnapshot] = await Promise.all([
+        transaction.get(markRef),
+        transaction.get(db.collection('players').where('name', '==', player).limit(1))
+      ]);
+      const marks = (markDoc.exists && markDoc.get(markField)) || {};
+      if (marks[key]) return;
+      if (playerSnapshot.empty) throw new Error(`players に ${player} がいません`);
+      const playerDoc = playerSnapshot.docs[0];
+      const beforeScore = normalizeRate(playerDoc.data().score);
+      const afterScore = beforeScore + amount;
+      const at = new Date().toISOString();
+      const id = rateHistoryDocId(player, at);
+      transaction.update(playerDoc.ref, { score: afterScore });
+      transaction.set(db.collection('point_history').doc(id), {
+        id, player, beforeScore, afterScore, delta: amount, source, reason, actor: ACTOR, createdAt: at
+      });
+      transaction.set(markRef, { [markField]: { [key]: { amount, at } } }, { merge: true });
+    });
+  } catch (error) {
+    refundFailures += 1;
+    log(`  ❌ ${player} に ${yen(amount)} を払えませんでした: ${error.message}`);
+  }
+}
+
+/** 宝くじ: 発表前の券は払った額を返し、発表後に受け取っていない当たりは当せん金を払う */
+async function refundLotteries() {
+  log('\n[1-a] 宝くじ (lotteries)');
+  const snapshot = await db.collection('lotteries').get();
+  if (snapshot.empty) return log('  ありません');
+  const players = await db.collection('players').get();
+  const statusOf = new Map(players.docs.map(doc => [String(doc.get('name') || ''), doc.get('status')]));
+  const now = Date.now();
+  let total = 0;
+  for (const doc of snapshot.docs) {
+    const lottery = doc.data();
+    const announced = Date.parse(lottery.resultAnnounceDate) <= now;
+    const owed = new Map();   // player -> { price, prize }
+    (Array.isArray(lottery.tickets) ? lottery.tickets : []).forEach(group => {
+      if (!group || !group.player || group.isClaimed) return;
+      const count = Math.max(0, Number(group.count) || 0);
+      if (!count) return;
+      const entry = owed.get(group.player) || { price: 0, prize: 0 };
+      if (!announced) {
+        const discount = statusOf.get(group.player) === 'luxury' ? 0.8 : 1;
+        const unit = Number.isFinite(Number(group.unitPrice)) ? Number(group.unitPrice) : Number(lottery.ticketPrice || 0) * discount;
+        entry.price += unit * count;
+      } else {
+        entry.prize += Math.max(0, Number(group.prizeAmount) || 0) * count;
+      }
+      owed.set(group.player, entry);
+    });
+    log(`  「${lottery.name || doc.id}」 ${announced ? '発表済み → 受け取っていない当たりを払う' : '発表前 → 払った額を返す'}`);
+    const done = doc.get('refund63') || {};
+    for (const [player, { price, prize }] of owed) {
+      const amount = Math.floor(price) + Math.round(prize);
+      if (amount <= 0) continue;
+      if (RATE_EXCLUDED_PLAYERS.has(player)) { log(`    ${player}: ${yen(amount)} (レート対象外なので払わない)`); continue; }
+      const reason = announced
+        ? `宝くじ「${lottery.name || doc.id}」終了のため、受け取っていない当せん金を払い戻し`
+        : `宝くじ「${lottery.name || doc.id}」終了のため、購入額を返却`;
+      log(`    ${player}: +${yen(amount)}${done[player] ? ' (返し済み)' : ''}`);
+      if (!done[player]) total += amount;
+      await payOne({ player, amount, source: 'lottery', reason, markRef: doc.ref, markField: 'refund63', key: player });
+    }
+  }
+  log(`  合計 +${yen(total)} ${APPLY ? 'を払いました' : 'を払います'}`);
+}
+
+/** 航海: 最終秘宝と残っているジャックポットを周回数で山分けする (functions/voyage.js の splitVoyageTreasure と同じ式) */
+async function payVoyagePool() {
+  log('\n[1-b] 航海 (voyage_public/main の最終秘宝・ジャックポット)');
+  const publicRef = db.collection('voyage_public').doc('main');
+  const publicDoc = await publicRef.get();
+  if (!publicDoc.exists) return log('  ありません');
+  const data = publicDoc.data();
+  const treasure = data.final ? 0 : Math.floor(Math.max(0, Number(data.treasureCents) || 0) / 100);
+  const jackpot = Math.floor(Math.max(0, Number(data.jpCents) || 0) / 100);
+  const pool = treasure + jackpot;
+  log(`  最終秘宝 ${yen(treasure)}${data.final ? ' (12/22 の山分けは済んでいる)' : ''} + ジャックポット ${yen(jackpot)} = ${yen(pool)}`);
+  if (pool <= 0) return;
+  const players = await db.collection('voyage_players').get();
+  const shares = players.docs
+    .map(doc => ({ player: String(doc.get('player') || ''), laps: Number.isFinite(doc.get('laps')) ? Math.max(0, doc.get('laps')) : 0 }))
+    .filter(entry => entry.player && !RATE_EXCLUDED_PLAYERS.has(entry.player));
+  const totalLaps = shares.reduce((sum, entry) => sum + entry.laps, 0);
+  if (totalLaps <= 0) return log('  周回した人がいないので払えません (残します)');
+  const winners = shares
+    .map(entry => ({ ...entry, amount: Math.floor((pool * entry.laps) / totalLaps) }))
+    .filter(entry => entry.amount > 0)
+    .sort((a, b) => b.amount - a.amount || a.player.localeCompare(b.player));
+  const done = data.payout63 || {};
+  let paid = 0;
+  for (const winner of winners) {
+    log(`    ${winner.player}: +${yen(winner.amount)} (${winner.laps}周)${done[winner.player] ? ' (払い済み)' : ''}`);
+    if (!done[winner.player]) paid += winner.amount;
+    await payOne({
+      player: winner.player, amount: winner.amount, source: 'casino_voyage',
+      reason: `大海賊の秘宝 山分け (${winner.laps}周・航海の終了のため)`,
+      markRef: publicRef, markField: 'payout63', key: winner.player
+    });
+  }
+  log(`  ${winners.length}人に合計 +${yen(paid)} ${APPLY ? 'を払いました' : 'を払います'} (周回の合計 ${totalLaps}周)`);
+}
+
+/** players にある項目の名前を全部出す (ほかに使っていない項目がないか見るため) */
+async function listPlayerFields() {
+  log('\n[参考] players にある項目');
+  const snapshot = await db.collection('players').get();
+  const counts = new Map();
+  snapshot.docs.forEach(doc => Object.keys(doc.data()).forEach(key => counts.set(key, (counts.get(key) || 0) + 1)));
+  log('  ' + [...counts].sort((a, b) => a[0].localeCompare(b[0])).map(([key, n]) => `${key}(${n})`).join(' '));
+}
 
 async function main() {
   log(APPLY ? '★ 反映します (--apply)' : '確認だけです。反映するときは --apply を付けてください。');
 
-  /* __REFUND_CALLS__ */
+  await refundLotteries();
+  await payVoyagePool();
+  if (refundFailures) {
+    log(`\n払えなかった人が ${refundFailures} 人いるので、宝くじ・航海のコレクションは消さずに止めます。直してからもう一度走らせてください。`);
+    process.exitCode = 1;
+    return;
+  }
 
   log('\n[2] 廃止した機能のコレクション');
   const aikankakuOk = await guardAikankaku();
@@ -112,6 +268,8 @@ async function main() {
 
   log('\n[3] もう読まない項目');
   await cleanFields();
+
+  await listPlayerFields();
 
   log('\n[4] 知らないコレクション (消しません)');
   const known = new Set([...KEEP_COLLECTIONS, ...OBSOLETE_COLLECTIONS.map(([name]) => name)]);

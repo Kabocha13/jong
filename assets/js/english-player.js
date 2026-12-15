@@ -3,9 +3,9 @@
 //   canvas の舞台 (english-scenes.js) と字幕を動かしながら、端末の読み上げ (speechSynthesis) でせりふを話させる。
 //   1つの段取りは「読み上げが終わる」と「見込みの長さの 85% が過ぎる」の両方がそろうまで進まない
 //   (読み上げが無い端末でも、速すぎる端末でも、動画の長さがほぼ同じになる)。
-import { ENGLISH_LESSON_TIMING, englishSpeechMs, englishSpeechRate } from './english-lessons.js?v=63.0';
-import { C, SCENE_LABELS, drawAvatar, drawFloor, drawSet, glow, label, stageMap } from './english-scenes.js?v=63.0';
-import { sfx } from './english-fx.js?v=63.0';
+import { ENGLISH_LESSON_TIMING, englishSpeechMs, englishSpeechRate } from './english-lessons.js?v=63.1';
+import { C, SCENE_LABELS, drawAvatar, drawFloor, drawSet, glow, label, stageMap } from './english-scenes.js?v=63.1';
+import { sfx } from './english-fx.js?v=63.1';
 
 const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const SPEEDS = [1, 1.25, 0.8];
