@@ -3,7 +3,7 @@
 //   測定 (転移テスト・保持テスト・基準録音) は準備1分 (保持テストは無し) → 2分
 //   ユーザーが入れた文字や文字起こしは textContent でだけ画面に出す (innerHTML は使わない)
 
-import { analyzeFrames, primeSpeech, recordingSupported, speak, speechRecognitionSupported, startRecording } from './english-audio.js?v=64.1';
+import { analyzeFrames, primeSpeech, recordingSupported, speak, speechRecognitionSupported, startRecording } from './english-audio.js?v=64.2';
 
 const $ = id => document.getElementById(id);
 
@@ -175,8 +175,9 @@ function renderLevel() {
     const goals = (data.weeks || []).slice(-8).map(w => h('span', { class: `en-wk ${w.sessions >= w.goal ? 'ok' : ''}`, title: `${w.key}の週 ${w.sessions}/${w.goal}` }, w.sessions));
     clear($('en-level'),
         h('p', { class: 'en-total' }, h('strong', {}, `Lv ${lv.level}`), h('small', {}, ` 次まで ${lv.need - lv.into} XP`)),
+        data.rate ? h('p', { class: 'en-rate-today' }, `練習でもらえるレート: 今日 ${fmt(data.rate.paid)} / ${fmt(data.rate.cap)}`, h('small', {}, ` (XP 1 = レート ${data.rate.perXp}。これまでの合計 ${fmt(data.rate.total)})`)) : null,
         h('span', { class: 'en-bar en-bar-xp' }, h('i', { style: `width:${(100 * lv.into) / lv.need}%` })),
-        h('p', { class: 'en-muted' }, 'レベルは下がりません。テストは結果ではなく受けたことに XP が付くので、レートが下がる回でもレベルは進みます。日単位の連続記録は使わず、週の目標で数えます。2週間空いても罰はありません。'),
+        h('p', { class: 'en-muted' }, 'レベルは下がりません。テストは結果ではなく受けたことに XP が付くので、英語力が下がる回でもレベルは進みます。日単位の連続記録は使わず、週の目標で数えます。2週間空いても罰はありません。'),
         h('ul', { class: 'en-scenes' }, scenes),
         goals.length ? h('p', { class: 'en-weeks' }, '最近の週: ', goals) : null,
         log.length ? h('details', { class: 'en-details' }, h('summary', {}, '最近の XP'), h('ul', {}, log)) : null);
@@ -242,7 +243,7 @@ function renderRecords() {
     const log = data.log.slice(0, 12).map(l => h('li', {},
         `${new Date(l.at).toLocaleDateString('ja-JP')} `, h('b', {}, l.mode === 'normal' ? (l.review ? '復習' : '新しい話題') : data.labels.measures[l.mode] || l.mode),
         ` +${l.xp} XP`, l.speed1 && l.speed3 ? ` 速度 ${l.speed1.toFixed(1)} → ${l.speed3.toFixed(1)} 音節/秒` : '',
-        l.measured && l.totalAfter != null ? ` 英語レート ${fmt(l.totalAfter)}${l.totalBefore != null ? ` (${signed(l.totalAfter - l.totalBefore)})` : ''}` : ''));
+        l.measured && l.totalAfter != null ? ` 英語力 ${fmt(l.totalAfter)}${l.totalBefore != null ? ` (${signed(l.totalAfter - l.totalBefore)})` : ''}` : ''));
     // 節目 (レベル10ごと) と四半期: 基準録音の初回と最新を並べて聞く
     const base = data.recordings.filter(r => r.kind === 'baseline' || r.kind === 'baselineRepeat');
     const pairs = ['b1', 'b2', 'b3'].map(id => {
@@ -468,7 +469,7 @@ async function runMeasure() {
     }
     await achievementStep(s, { measure: true });
     const res = await api('finish', { sessionId: s.id });
-    await resultStep(res.result);
+    await resultStep({ ...res.result, ratePaid: res.ratePaid || 0, rateCapped: Boolean(res.rate && res.rate.paid >= res.rate.cap) });
 }
 
 /** 達成チェック: AI があれば自動、無ければ本人がチェック */
@@ -517,7 +518,7 @@ async function runNormal() {
     const fb = await feedbackStep(s, task, u1, u3);
     const rp = await roleplayStep(s, task);
     const res = await api('finish', { sessionId: s.id, selfRoleplay: rp === true });
-    await resultStep(res.result, fb);
+    await resultStep({ ...res.result, ratePaid: res.ratePaid || 0, rateCapped: Boolean(res.rate && res.rate.paid >= res.rate.cap) }, fb);
 }
 
 async function drillStep(drill) {
@@ -652,9 +653,10 @@ async function resultStep(result, fb) {
     const content = [h('p', { class: 'en-step' }, '結果'),
         result.compare ? metricRows(result.compare.first, result.compare.third) : null,
         result.retake ? h('p', { class: 'en-warn' }, '測定がすべて無効だったので、記録していません。次に開いたときにもう一度測ります。') : null,
-        result.retake ? null : result.measured.length ? h('p', { class: 'en-total' }, '英語レート ', h('strong', {}, fmt(result.totalAfter)), delta != null ? h('span', { class: delta >= 0 ? 'en-up' : 'en-down' }, ` (${signed(delta)})`) : h('small', {}, ' (初回の測定)')) : h('p', { class: 'en-muted' }, '今回は測定回ではないので、英語レートは動きません (練習した話の上達と本当の上達を分けるため)。'),
+        result.retake ? null : result.measured.length ? h('p', { class: 'en-total' }, '英語力 ', h('strong', {}, fmt(result.totalAfter)), delta != null ? h('span', { class: delta >= 0 ? 'en-up' : 'en-down' }, ` (${signed(delta)})`) : h('small', {}, ' (初回の測定)')) : h('p', { class: 'en-muted' }, '今回は測定回ではないので、英語力は動きません (練習した話の上達と本当の上達を分けるため)。'),
         result.invalid.length && !result.retake ? h('p', { class: 'en-warn' }, [...new Set(result.invalid.map(i => INVALID[i.reason]))].join(' ')) : null,
         result.xpGained ? [h('h3', {}, `XP +${result.xpGained}`), h('ul', {}, xp)] : null,
+        result.ratePaid ? h('p', { class: 'en-rate-got' }, 'レート ', h('strong', {}, `+${fmt(result.ratePaid)}`), h('small', {}, ' (練習の XP から。1日の上限まで)')) : result.rateCapped ? h('p', { class: 'en-muted' }, '今日もらえるレートは上限に達しています。XP とレベルはそのまま進みます。') : null,
         h('p', {}, `Lv ${result.level.level} (次まで ${result.level.need - result.level.into} XP)`),
         result.stars.length ? h('p', { class: 'en-stars-got' }, '星: ', result.stars.map(s => starNames[s]).join('・')) : null,
         result.phraseReuse.length ? h('p', {}, '別の話題で使えた定型句: ', result.phraseReuse.join(' ／ ')) : null,

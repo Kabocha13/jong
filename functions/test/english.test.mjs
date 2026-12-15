@@ -100,3 +100,17 @@ test('自動調整: 速度だけ高いと 3回とも同じ時間', () => {
   st.adapt = { flags: ['speedOverAcc'] };
   assert.deepEqual(E.durations(st, 1200), [180, 180, 180]);
 });
+
+test('練習の XP からアプリのレートを払う (1日の上限つき)', async () => {
+  const { englishRateGrant, emptyState, RATE_DAILY_CAP, RATE_PER_XP } = await import('../english.js');
+  const st = emptyState('t', Date.parse('2026-12-15T03:00:00Z'));
+  const day1 = Date.parse('2026-12-15T03:00:00Z');
+  assert.equal(englishRateGrant(st, 170, day1), 170 * RATE_PER_XP);
+  assert.equal(englishRateGrant(st, 170, day1), 170 * RATE_PER_XP);
+  assert.equal(englishRateGrant(st, 170, day1), RATE_DAILY_CAP - 340 * RATE_PER_XP);
+  assert.equal(englishRateGrant(st, 50, day1), 0);
+  assert.equal(englishRateGrant(st, -5, day1), 0);
+  const day2 = Date.parse('2026-12-16T03:00:00Z');
+  assert.equal(englishRateGrant(st, 30, day2), 30 * RATE_PER_XP);
+  assert.equal(st.rate.total, RATE_DAILY_CAP + 30 * RATE_PER_XP);
+});
