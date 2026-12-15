@@ -9,28 +9,6 @@ import { HL_COST, HL_ROUNDS, HL_WINS_FOR_TOKEN, HlError, TOKEN_LUX_FOREVER, TOKE
 import { GAPPORI_JACKPOT_PLAY_RATE, GapporiRuleError, gapporiJackpotRate, settleGapporiStampCard } from './gappori.js';
 import { NARIAGARI_BETS, playNariagari } from './nariagari.js';
 import {
-  VOYAGE_BET,
-  VOYAGE_BETS,
-  VOYAGE_CHAPTERS,
-  VOYAGE_END,
-  VOYAGE_FINAL_AT,
-  VOYAGE_JP_RATE,
-  VOYAGE_RULES_VERSION,
-  VOYAGE_SOURCE,
-  VOYAGE_START,
-  VOYAGE_TREASURE_RATE,
-  isVoyageOver,
-  isVoyageStarted,
-  playVoyage,
-  publicVoyageChapter,
-  voyageJpAmount,
-  voyageJpCentsAfterWin,
-  voyageTreasureAmount,
-  splitVoyageTreasure,
-  voyageChapterAt,
-  voyageLapCount
-} from './voyage.js';
-import {
   GAPPORI_RULES_VERSION,
   GapporiTableError,
   advanceGapporiTable,
@@ -2798,10 +2776,10 @@ export const loan = onRequest({ region: 'asia-northeast1' }, async (req, res) =>
 });
 
 // -----------------------------------------------------------------
-// カジノ (ブラックジャック・スロット・宝探し・成り上がり・航海。ルーレットとテキサスホールデムは 52.0、沈没は 60.0 で廃止)
+// カジノ (ブラックジャック・スロット・宝探し・成り上がり。ルーレットとテキサスホールデムは 52.0、沈没は 60.0、航海は 63.1 で廃止)
 //   55.0 で持ち込み・精算を無くした。賭けはレートから直接で、賭けられるのは
 //   「使えるレート = レート − 結果待ちの賭け (押さえている額)」まで (計算は casino-wallet.js)。
-//   スロット・成り上がり・航海は1回ごとに、ブラックジャック・宝探しは結果が出たときに、
+//   スロット・成り上がりは1回ごとに、ブラックジャック・宝探しは結果が出たときに、
 //   差し引き (払い戻し − 賭け) だけをレートに反映する (賭けたときはレートを動かさず、押さえておく)。
 //   増減ログは同じゲームを続けているあいだ1件に書き足し (casinoLogStep)、レート推移グラフは1回ごとに
 //   今日の分 (rate_chart/today) のその点だけを動かす (applyRateChartLive)。同じ回の卓の人は同じ点で動く。
@@ -2833,9 +2811,9 @@ const GAPPORI_TABLE_ID = 'main';             // 宝探しの卓も1つだけ
 // 口座に持つ、遊んだ回数と直近の結果の項目 (沈没の skRounds・skRecent は 60.0 で廃止)
 // gpStamps・gpHaku は宝探しのスタンプカード (押したスタンプの数・ハクを使える回数。55.19〜)
 // gpResetUsed は宝探しの盤面のリセットを使ったか (1 = 使った。券を買うと 0 に戻る。56.4〜)
-// 早押しクイズ (61.0〜) の qzRounds・qzCorrect・qzRecent は 62.0 で廃止
-const CASINO_ACCOUNT_COUNTS = ['bjHands', 'slotSpins', 'gpRounds', 'nrSpins', 'vgRolls', 'wagered', 'gpStamps', 'gpHaku', 'gpResetUsed'];
-const CASINO_ACCOUNT_RECENTS = ['bjRecent', 'slotRecent', 'gpRecent', 'nrRecent', 'vgRecent'];
+// 早押しクイズ (61.0〜) の qzRounds・qzCorrect・qzRecent は 62.0、航海 (54.1〜) の vgRolls・vgRecent は 63.1 で廃止
+const CASINO_ACCOUNT_COUNTS = ['bjHands', 'slotSpins', 'gpRounds', 'nrSpins', 'wagered', 'gpStamps', 'gpHaku', 'gpResetUsed'];
+const CASINO_ACCOUNT_RECENTS = ['bjRecent', 'slotRecent', 'gpRecent', 'nrRecent'];
 
 class CasinoError extends Error {
   constructor(status, message) {
@@ -2844,7 +2822,7 @@ class CasinoError extends Error {
   }
 }
 
-// 1日のプレイ回数の上限 (55.26〜)。スロット1回転・成り上がり1回・航海1回・ブラックジャック1ハンド・
+// 1日のプレイ回数の上限 (55.26〜)。スロット1回転・成り上がり1回・ブラックジャック1ハンド・
 // 宝探し1回 (券を買った回) を、どれも1回と数える。会員の種類 (players の status) で決まる (ラグジュアリーは上限なし)
 const CASINO_DAILY_PLAY_LIMITS = { none: 100, pro: 1000, luxury: Infinity };
 
@@ -2915,7 +2893,6 @@ function publicCasinoSession(wallet, held, limit = casinoDailyPlayLimit('none'))
     slotSpins: wallet.slotSpins || 0,
     gpRounds: wallet.gpRounds || 0,
     nrSpins: wallet.nrSpins || 0,
-    vgRolls: wallet.vgRolls || 0,
     startedAt: null,
     lastActionAt: wallet.updatedAt || null,
     expiresAt: null,
@@ -2926,8 +2903,7 @@ function publicCasinoSession(wallet, held, limit = casinoDailyPlayLimit('none'))
       recent: wallet.nrRecent || [],
       // 最後の1回 (第4弾以上まで行った回を、画面を開き直したときに続きから見せるため)
       last: wallet.nrLast || null
-    },
-    voyage: { recent: wallet.vgRecent || [] }
+    }
   };
 }
 
@@ -2941,7 +2917,7 @@ function casinoPlayLog(session) {
     { source: 'casino_slot', name: 'スロット', count: session.slotSpins || 0 },
     { source: 'casino_gappori', name: '宝探し', count: session.gpRounds || 0 },
     { source: 'casino_nariagari', name: '成り上がり', count: session.nrSpins || 0 },
-    { source: VOYAGE_SOURCE, name: '航海', count: session.vgRolls || 0 },
+    { source: 'casino_voyage', name: '航海', count: session.vgRolls || 0 },
     { source: 'casino_sink', name: '沈没', count: session.skRounds || 0 }
   ].filter(play => play.count > 0);
   if (plays.length === 0) return { source: 'casino', label: 'カジノ 0回' };
@@ -3340,13 +3316,12 @@ async function readPublicGapporiTable() {
 }
 
 async function casinoStatus(uid, username) {
-  const [wallet, table, gappori, autoSettled, slotStateDoc, voyage, hlDoc, bingo] = await Promise.all([
+  const [wallet, table, gappori, autoSettled, slotStateDoc, hlDoc, bingo] = await Promise.all([
     readCasinoSession(uid, username),
     readPublicBlackjackTable(),
     readPublicGapporiTable(),
     takeCasinoNotice(uid),
     db.collection(SLOT_STATES).doc(uid).get(),
-    readVoyageStatus(uid),
     db.collection(HL_GAMES).doc(uid).get(),
     readPublicBingo()
   ]);
@@ -3357,7 +3332,6 @@ async function casinoStatus(uid, username) {
     slot: publicSlotState(slotStateDoc.exists ? slotStateDoc.data() : null),
     table,
     gappori,
-    voyage,
     bingo,
     // HL を遊んでいる途中か (58.9〜。使えるレートが 300,000 に届かなくても、途中ならゲーム一覧に HL を出して続きに戻れるようにする)
     hlPlaying: hlDoc.exists && !isHlFinished(hlDoc.data()),
@@ -3384,8 +3358,8 @@ function addPlayToGapporiJackpot(transaction, gappori, wagered, nowIso) {
 }
 
 /**
- * 1人で1回ずつ遊ぶゲーム (スロット・成り上がり・航海) の1回。トランザクションの中で
- * 3つの卓 (押さえている額のため)・財布・extraRefs を読み、play(wallet, extraDocs) で財布を書き換えてから書き戻す。
+ * 1人で1回ずつ遊ぶゲーム (スロット・成り上がり) の1回。トランザクションの中で
+ * 2つの卓 (押さえている額のため)・財布・extraRefs を読み、play(wallet, extraDocs) で財布を書き換えてから書き戻す。
  * play は { result, wagered (賭けた額。宝探しのジャックポットに一部を足す), ...そのほか返したいもの } を返し、
  * ほかの書き込みは write(transaction, played) で行う
  */
@@ -3916,254 +3890,6 @@ export const gapporiAdmin = onRequest({ region: 'asia-northeast1' }, async (req,
   }
 });
 
-// -----------------------------------------------------------------
-// 航海 (大海賊の航海日誌)。ルールは voyage.js。2026/10/5 〜 12/21 の期間限定。
-//   みんなで共有する分 (ジャックポット・最終秘宝・直近の JP) は voyage_public/main (誰でも読める)、
-//   人ごとの分 (位置・周回・航海した金額) は voyage_players/{uid} (Cloud Functions だけ) に置く。
-//   賭け金は 10 で固定。最終秘宝は周回 (港を通って1周した数) の比で分ける (取り分は画面に出さない)。
-//   チップはほかのゲームと共通の財布 (casino_sessions)。1回ぶん (出目・止まるマス・払い戻し) はここで決めて
-//   払い戻しまで済ませ、画面はそれを順に見せる。航海の通知 (JP・章の始まり・山分け) は送らない。
-//   最終秘宝は 12/22 0:10 (JST) のスケジュール (finalizeVoyageTreasure) で、周回の数の比でレートへ直接配る。
-// -----------------------------------------------------------------
-const VOYAGE_PUBLIC = 'voyage_public';
-const VOYAGE_PLAYERS = 'voyage_players';
-const VOYAGE_DOC_ID = 'main';
-const VOYAGE_JP_HISTORY_LIMIT = 10;
-
-function voyageRefs(uid = null) {
-  return {
-    publicRef: db.collection(VOYAGE_PUBLIC).doc(VOYAGE_DOC_ID),
-    playerRef: uid ? db.collection(VOYAGE_PLAYERS).doc(uid) : null
-  };
-}
-
-function emptyVoyagePublic(nowIso) {
-  return {
-    rulesVersion: VOYAGE_RULES_VERSION,
-    seq: 0,
-    jpCents: 0,          // ジャックポットの貯まった分 (1/100 単位。額は土台 VOYAGE_JP_BASE を足した voyageJpAmount)
-    treasureCents: 0,    // 最終秘宝の貯まった分 (同上。額は voyageTreasureAmount)。山分けは周回の数の比 (取り分は公開しないので、合計もここには置かない)
-    jp: voyageJpAmount(0),               // 画面が直接読む額 (土台込み)。振るたびに書き直す
-    treasure: voyageTreasureAmount(0),   // 同上。山分けを済ませたら 0
-    rolls: 0,
-    wagered: 0,
-    players: 0,
-    lastJp: null,
-    jpHistory: [],
-    final: null,         // 山分けを済ませたら { at, treasure, total, winners }
-    createdAt: nowIso,
-    updatedAt: nowIso
-  };
-}
-
-function emptyVoyagePlayer(uid, player, nowIso) {
-  // laps は港を通って1周した数。lapDebt は押し戻されて港より手前へ戻った回数 (次に港を通っても周回に数えない分)
-  return { uid, player, pos: 0, laps: 0, lapDebt: 0, rolls: 0, wagered: 0, jpWon: 0, bestWin: 0, last: null, createdAt: nowIso, updatedAt: nowIso };
-}
-
-/** みんなで共有する分を画面へ返す形 */
-function publicVoyageState(data) {
-  const state = data || emptyVoyagePublic(new Date().toISOString());
-  return {
-    jp: voyageJpAmount(state.jpCents),
-    treasure: state.final ? 0 : voyageTreasureAmount(state.treasureCents),
-    rolls: state.rolls || 0,
-    wagered: state.wagered || 0,
-    players: state.players || 0,
-    lastJp: state.lastJp || null,
-    jpHistory: state.jpHistory || [],
-    final: state.final || null,
-    updatedAt: state.updatedAt || null
-  };
-}
-
-/** 本人の分を画面へ返す形 (uid は含めない) */
-function publicVoyagePlayer(data) {
-  if (!data) return null;
-  // 取り分 (全員の周回の合計に対する割合) は公開しない
-  return {
-    pos: data.pos || 0,
-    rolls: data.rolls || 0,
-    wagered: data.wagered || 0,
-    laps: voyageLapCount(data.laps),
-    jpWon: data.jpWon || 0,
-    bestWin: data.bestWin || 0,
-    last: data.last || null
-  };
-}
-
-/** 期間と章の情報 */
-function voyageTimeInfo(now = Date.now()) {
-  return {
-    now: new Date(now).toISOString(),
-    started: isVoyageStarted(now),
-    over: isVoyageOver(now),
-    start: VOYAGE_START,
-    end: VOYAGE_END,
-    finalAt: VOYAGE_FINAL_AT,
-    chapter: publicVoyageChapter(voyageChapterAt(now)),
-    // 全部の章 (盤面を含む。管理者が章を指定して試すときと、航海日誌の一覧に使う)
-    chapters: VOYAGE_CHAPTERS.map(publicVoyageChapter)
-  };
-}
-
-/** 航海の様子 (status と、画面を開いたときに読む) */
-async function readVoyageStatus(uid) {
-  const { publicRef, playerRef } = voyageRefs(uid);
-  const [publicDoc, playerDoc] = await Promise.all([publicRef.get(), playerRef.get()]);
-  return {
-    ...voyageTimeInfo(),
-    state: publicVoyageState(publicDoc.exists ? publicDoc.data() : null),
-    me: publicVoyagePlayer(playerDoc.exists ? playerDoc.data() : null)
-  };
-}
-
-/**
- * 航海を1回振る。bet は VOYAGE_BET (10) で固定。章は日付どおり。
- * 出目・止まるマス・払い戻し・JP はここで決め、ジャックポットと最終秘宝に賭け金の一部を貯め、
- * 港を通って1周したら周回を数える。罰のマス (loss) で払い戻しがマイナスなら、手元から引く (0 より下にはしない)
- */
-async function casinoVoyageRoll(uid, username, rawBet) {
-  const bet = Number(rawBet);
-  if (!VOYAGE_BETS.includes(bet)) {
-    throw new CasinoError(400, `航海の賭け金は ${VOYAGE_BET} で固定です。`);
-  }
-  const now = Date.now();
-  if (!isVoyageStarted(now)) throw new CasinoError(400, '航海は 10/5 (月) 0:00 に始まります。');
-  if (isVoyageOver(now)) throw new CasinoError(400, '航海は 12/21 で終わりました。最終秘宝の山分けをお待ちください。');
-  const chapter = voyageChapterAt(now);
-  const { publicRef, playerRef } = voyageRefs(uid);
-
-  const rolled = await runSoloCasinoPlay('voyage', uid, username, {
-    extraRefs: [publicRef, playerRef],
-    play: (wallet, [publicDoc, playerDoc], nowIso) => {
-      if (bet > wallet.chips) {
-        throw new CasinoError(400, `使えるレート (${wallet.chips}) を超えて賭けることはできません。`);
-      }
-      const state = publicDoc.exists ? publicDoc.data() : emptyVoyagePublic(nowIso);
-      if (state.final) throw new CasinoError(400, '航海は終わり、最終秘宝は山分け済みです。');
-      const isNewPlayer = !playerDoc.exists;
-      const player = isNewPlayer ? emptyVoyagePlayer(uid, username, nowIso) : playerDoc.data();
-
-      const play = playVoyage({ chapter, bet, pos: player.pos || 0, jp: voyageJpAmount(state.jpCents), lapDebt: player.lapDebt || 0, randomInt: casinoRandom });
-      const id = `${Date.now().toString(36)}${randomInt(36 ** 4).toString(36)}`;
-
-      // 貯める分と JP の払い出し (当たったら貯まった分を払い、0 から貯め直す)
-      state.jpCents = (state.jpCents || 0) + bet * VOYAGE_JP_RATE;
-      state.treasureCents = (state.treasureCents || 0) + bet * VOYAGE_TREASURE_RATE;
-      if (play.jpHit) state.jpCents = voyageJpCentsAfterWin(state.jpCents, play.jpWon);
-      state.jp = voyageJpAmount(state.jpCents);
-      state.treasure = voyageTreasureAmount(state.treasureCents);
-
-      // 周回 (港を通って1周するたびに1つ)
-      const laps = voyageLapCount(player.laps) + play.laps;
-      const wagered = (player.wagered || 0) + bet;
-
-      const last = { id, bet, chapter: chapter.no, dice: play.dice, from: player.pos || 0, pos: play.pos, newLaps: play.laps, laps, payout: play.payout, multiplier: play.multiplier, jpHit: play.jpHit, jpWon: play.jpWon, at: nowIso };
-      const nextPlayer = {
-        ...player,
-        player: username,
-        pos: play.pos,
-        laps,
-        lapDebt: play.lapDebt,
-        rolls: (player.rolls || 0) + 1,
-        wagered,
-        jpWon: (player.jpWon || 0) + play.jpWon,
-        bestWin: Math.max(player.bestWin || 0, play.payout),
-        last,
-        updatedAt: nowIso
-      };
-      state.rolls = (state.rolls || 0) + 1;
-      state.wagered = (state.wagered || 0) + bet;
-      if (isNewPlayer) state.players = (state.players || 0) + 1;
-      if (play.jpHit) {
-        state.lastJp = { player: username, amount: play.jpWon, chapter: chapter.no, at: nowIso };
-        state.jpHistory = [state.lastJp, ...(state.jpHistory || [])].slice(0, VOYAGE_JP_HISTORY_LIMIT);
-      }
-      state.seq = (state.seq || 0) + 1;
-      state.updatedAt = nowIso;
-
-      const summary = { bet, returned: play.payout, multiplier: play.multiplier, dice: play.dice, square: play.moves[play.moves.length - 1].square, jp: play.jpHit, at: nowIso };
-      wallet.chips = wallet.chips - bet + play.payout;
-      wallet.vgRolls = (wallet.vgRolls || 0) + 1;
-      wallet.wagered = (wallet.wagered || 0) + bet;
-      wallet.vgRecent = [summary, ...(wallet.vgRecent || [])].slice(0, CASINO_RECENT_LIMIT);
-      return {
-        result: { id, bet, chapter: chapter.no, ...play, lapsTotal: laps, at: nowIso },
-        state,
-        player: nextPlayer
-      };
-    },
-    write: (transaction, played) => {
-      transaction.set(publicRef, played.state);
-      transaction.set(playerRef, played.player);
-    }
-  });
-
-  const voyage = { ...voyageTimeInfo(), state: publicVoyageState(rolled.state), me: publicVoyagePlayer(rolled.player) };
-  return { result: rolled.result, session: rolled.session, voyage };
-}
-
-/**
- * 最終秘宝を取り分の比で全員に配る (12/22 0:10 のスケジュール finalizeVoyageTreasure)。
- * 期間が終わる前は配らない。配った分はレートへ直接足し、増減ログに残す。
- * 済んでいれば (final があれば) 何もしない
- */
-async function finalizeVoyage() {
-  const now = Date.now();
-  if (!isVoyageOver(now)) throw new CasinoError(400, '航海はまだ終わっていません (12/22 0:00 以降に配れます)。');
-  const { publicRef } = voyageRefs();
-  const publicDoc = await publicRef.get();
-  if (!publicDoc.exists) return { final: null, skipped: 'no-state' };
-  if (publicDoc.data().final) return { final: publicDoc.data().final, skipped: 'done' };
-  const treasure = voyageTreasureAmount(publicDoc.data().treasureCents);
-  const snapshot = await db.collection(VOYAGE_PLAYERS).get();
-  const split = splitVoyageTreasure(snapshot.docs.map(doc => doc.data()), treasure);
-  const at = new Date().toISOString();
-
-  // 1人ずつレートへ足す (全員ぶんを1つのトランザクションに入れると大きくなりすぎるため)
-  const paid = [];
-  for (const winner of split.winners) {
-    try {
-      await db.runTransaction(async transaction => {
-        const playerSnapshot = await transaction.get(playerQuery(winner.player));
-        if (playerSnapshot.empty) return;
-        const playerDoc = playerSnapshot.docs[0];
-        const beforeScore = normalizeRate(playerDoc.data().score);
-        const afterScore = beforeScore + winner.amount;
-        transaction.update(playerDoc.ref, { score: afterScore });
-        const historyId = rateHistoryDocId(winner.player, at);
-        transaction.set(db.collection('point_history').doc(historyId), {
-          id: historyId,
-          player: winner.player,
-          beforeScore,
-          afterScore,
-          delta: winner.amount,
-          source: VOYAGE_SOURCE,
-          reason: `大海賊の秘宝 山分け (${winner.laps.toLocaleString('ja-JP')}周)`,
-          actor: 'voyage_final',
-          createdAt: at
-        });
-      });
-      paid.push({ player: winner.player, amount: winner.amount, laps: winner.laps });
-    } catch (error) {
-      console.error(`航海の最終秘宝を ${winner.player} へ配れませんでした:`, error);
-    }
-  }
-  const final = { at, treasure, total: split.total, paid: paid.reduce((sum, entry) => sum + entry.amount, 0), count: paid.length, winners: paid };
-  await publicRef.set({
-    final,
-    treasureCents: 0,
-    treasure: 0,
-    seq: (publicDoc.data().seq || 0) + 1,
-    updatedAt: at
-  }, { merge: true });
-
-  if (paid.length) await rebuildRateChartQuietly('voyage_final');
-  console.log('voyage final:', JSON.stringify({ treasure, total: split.total, count: paid.length, paid: final.paid }));
-  return { final };
-}
-
 const CASINO_ACTIONS = {
   status: ({ uid, username }) => casinoStatus(uid, username),
   hlStatus: ({ uid, username }) => casinoHlStatus(uid, username),
@@ -4174,10 +3900,10 @@ const CASINO_ACTIONS = {
   settle: () => { throw new CasinoError(410, '55.0 で精算は無くなりました (結果はそのままレートに入ります)。画面を読み込み直してください。'); },
   shopStatus: () => { throw new CasinoError(410, '63.1 で「購入」は無くなりました。画面を読み込み直してください。'); },
   shopBuy: () => { throw new CasinoError(410, '63.1 で「購入」は無くなりました。画面を読み込み直してください。'); },
+  vgStatus: () => { throw new CasinoError(410, '63.1 で航海は終わりました。画面を読み込み直してください。'); },
+  vgRoll: () => { throw new CasinoError(410, '63.1 で航海は終わりました。画面を読み込み直してください。'); },
   slotSpin: ({ uid, username, body }) => casinoSlotSpin(uid, username, body.bet),
   nrSpin: ({ uid, username, body }) => casinoNariagariSpin(uid, username, body.bet, body.layout),
-  vgStatus: ({ uid }) => readVoyageStatus(uid).then(voyage => ({ voyage })),
-  vgRoll: ({ uid, username, body }) => casinoVoyageRoll(uid, username, body.bet),
   bjJoin: ({ uid, username, body }) => blackjackTableAction(uid, username, ctx => joinSeat(ctx, uid, username, body.seat)),
   bjLeave: ({ uid, username }) => blackjackTableAction(uid, username, ctx => leaveSeat(ctx, uid)),
   bjBet: ({ uid, username, body }) => blackjackTableAction(uid, username, ctx => {
@@ -4207,7 +3933,6 @@ const CASINO_PLAY_GAMES = {
   hlGuess: 'HL',
   slotSpin: 'スロット',
   nrSpin: '成り上がり',
-  vgRoll: '航海',
   bjBet: 'ブラックジャック',
   bjMove: 'ブラックジャック',
   gpBuy: '宝探し',
@@ -4312,20 +4037,6 @@ export const settleIdleCasinoSessions = onSchedule({
     await refundAikankakuBets();
   } catch (error) {
     console.error('AIカンカクの BET の返却に失敗しました:', error);
-  }
-});
-
-// 航海の最終秘宝を 12/22 0:10 (JST) に山分けする (期間 2026/10/5〜12/21)。済んでいれば何もしない。
-export const finalizeVoyageTreasure = onSchedule({
-  region: 'asia-northeast1',
-  schedule: '10 0 22 12 *',
-  timeZone: 'Asia/Tokyo'
-}, async () => {
-  try {
-    const result = await finalizeVoyage();
-    console.log('finalizeVoyageTreasure:', JSON.stringify({ skipped: result.skipped || null, count: result.final?.count ?? null }));
-  } catch (error) {
-    console.error('航海の最終秘宝の山分けに失敗しました:', error);
   }
 });
 

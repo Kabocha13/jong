@@ -2,8 +2,8 @@
 //   ログイン、ゲームの選択 (ブロックのタイル)、財布 (使えるレート) の表示、画面の切り替え。
 //   55.0 で持ち込み・精算を無くした。賭けはレートから直接で、賭けられるのは「使えるレート = レート − 結果待ちの賭け」まで。
 //   casino.session はサーバーが返す財布 (chips = 使えるレート、held = 結果待ちの賭け、score = レート)。
-//   各テーブルの中身は game-blackjack.js / game-slot.js / game-gappori.js / game-nariagari.js / game-voyage.js
-//   (ルーレットとテキサスホールデムは 52.0、沈没は 60.0 で廃止)。
+//   各テーブルの中身は game-blackjack.js / game-slot.js / game-gappori.js / game-nariagari.js
+//   (ルーレットとテキサスホールデムは 52.0、沈没は 60.0、航海は 63.1 で廃止)。
 //   船底 (#underground) と指名手配 (#wanted) はチップを使わない別の遊び場で、中身は game-underground.js と game-wanted.js。
 //   ビンゴ (#bingo。62.0〜12/25) もチップを使わない遊び場で、中身は game-bingo.js (早押しクイズは 62.0 で廃止)。
 //   出目・配られるカード・リールの止まる位置・配当・残高はすべて Cloud Function (casino) が決める。
@@ -14,9 +14,7 @@ const CASINO_GAMES = {
     blackjack: { name: 'ブラックジャック', playsLabel: '勝負', plays: 'bjHands' },
     slot:      { name: 'スロット', playsLabel: 'スピン', plays: 'slotSpins' },
     gappori:   { name: '宝探し', playsLabel: '回', plays: 'gpRounds' },
-    nariagari: { name: '成り上がり', playsLabel: '回', plays: 'nrSpins' },
-    // 航海 (2026/10/5〜12/21 の期間限定)。ゲーム一覧のカードは 10/4 0:00 に Coming soon から切り替わる (game-voyage.js の showVoyageTile)
-    voyage:    { name: '航海', playsLabel: '回', plays: 'vgRolls' }
+    nariagari: { name: '成り上がり', playsLabel: '回', plays: 'nrSpins' }
 };
 
 const casino = {
@@ -154,14 +152,12 @@ function renderRoute() {
         if (game === 'blackjack') openBlackjackTable();
         else if (game === 'slot') openSlotTable();
         else if (game === 'gappori') openGapporiTable();
-        else if (game === 'voyage') openVoyageTable();
         else openNariagariTable();
     }
     if (view !== 'blackjack') closeBlackjackTable();
     if (view !== 'slot') closeSlotTable();
     if (view !== 'gappori') closeGapporiTable();
     if (view !== 'nariagari') closeNariagariTable();
-    if (view !== 'voyage') closeVoyageTable();
     if (view !== 'underground') closeUnderground();
     if (view !== 'wanted') closeWanted();
     if (view !== 'bingo') closeBingo();
@@ -292,7 +288,6 @@ function setCasinoBusy(busy) {
     renderSlotControls();
     renderGapporiControls();
     renderNariagariControls();
-    renderVoyageControls();
 }
 
 // ------------------------------------------------------------------
@@ -308,7 +303,6 @@ async function refreshCasino() {
     receiveBlackjackTable(data.table, data.now);
     receiveGapporiTable(data.gappori, data.now);
     receiveSlotState(data.slot);
-    receiveVoyage(data.voyage);
     receiveBingo(data.bingo, data.now);
     renderRoute();
     if (data.autoSettled) {
@@ -328,7 +322,6 @@ async function initCasino() {
     initSlot();
     initGappori();
     initNariagari();
-    initVoyage();
     initUnderground();
     initWanted();
     initHl();
