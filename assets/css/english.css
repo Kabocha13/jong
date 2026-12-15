@@ -106,3 +106,7 @@
     .en-timer-rec::before { animation: none; }
     .en-bar i, .en-meter i { transition: none; }
 }
+
+/* 練習でもらえるレート (64.2〜) */
+.en-rate-today { margin: 0.4em 0; }
+.en-rate-got strong { font-size: 1.3em; color: var(--ok); }

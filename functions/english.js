@@ -1,7 +1,7 @@
 // 英語タブ (64.0〜) のルールと計算。設計書は docs/english-design.md。
 //   Firestore には触れない純粋な関数だけを置く (index.js の english がトランザクションの中で呼ぶ)。
 //   状態は english_state/{uid} の1文書 (normalizeEnglishState の形)。
-//   「英語レート」はアプリのレート (通貨) とは別物で、増減ログにも残さず、換金もできない。
+//   「英語力」(64.2 までは「英語レート」) は実力の指標で、アプリのレート (通貨) とは別物。通貨は練習の XP から englishRateGrant で払う。
 
 import { BASELINE_TASKS, COMMON_PHRASES, SCENES, TASKS, TEST_PROMPTS, TIERS } from './english-tasks.js';
 
@@ -281,6 +281,29 @@ export const XP_LABELS = {
   set: '反復セット', warmup: '短い復習', retry: '言い直し', phraseSave: '定型句の保存', phraseReuse: '定型句の再利用', roleplay: 'ロールプレイ達成',
   transfer: '転移テスト', retention: '保持テスト', baseline: '基準録音', pair: 'ペア回', pairCorrection: 'ペア回の訂正', weekBonus: '週の目標達成'
 };
+
+// 練習で得た XP をアプリのレート (通貨) にして払う (64.2〜)。XP 1 につきレート RATE_PER_XP、1日 (JST) RATE_DAILY_CAP まで。
+// 無音・小さすぎる発話のセットには XP が付かないので、レートも付かない。払うのはサーバー (Cloud Function english) だけ
+export const RATE_PER_XP = 2;
+export const RATE_DAILY_CAP = 800;
+
+/** 今回の XP に対して払うレートを決め、state.rate (今日の支払済み・累計) を進める */
+export function englishRateGrant(state, xp, nowMs, { perXp = RATE_PER_XP, cap = RATE_DAILY_CAP } = {}) {
+  const day = jstDay(nowMs);
+  const prev = state.rate && typeof state.rate === 'object' ? state.rate : {};
+  state.rate = { day, paid: prev.day === day ? Number(prev.paid) || 0 : 0, total: Number(prev.total) || 0 };
+  const want = Math.floor(Math.max(0, Number(xp) || 0) * perXp);
+  const amount = Math.max(0, Math.min(want, cap - state.rate.paid));
+  state.rate.paid += amount;
+  state.rate.total += amount;
+  return amount;
+}
+
+/** 画面用: 今日もらったレートと上限 */
+export function rateToday(state, nowMs) {
+  const r = state.rate && state.rate.day === jstDay(nowMs) ? state.rate : { paid: 0 };
+  return { paid: Number(r.paid) || 0, cap: RATE_DAILY_CAP, perXp: RATE_PER_XP, total: Number((state.rate || {}).total) || 0 };
+}
 
 export function xpForLevel(n) {
   return 250 + 5 * n;
@@ -1054,6 +1077,7 @@ export function statusView(state, { nowMs, aiEnabled, username }) {
     history: rated.history.slice(-200),
     level: lv,
     xp: state.xp,
+    rate: rateToday(state, nowMs),
     xpLog: state.xpLog.slice(0, 20),
     week: state.week,
     weeks: state.weeks.slice(-12),

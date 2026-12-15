@@ -142,7 +142,8 @@ import {
   savePhrase,
   scriptedLine,
   startSession,
-  statusView as englishStatusView
+  statusView as englishStatusView,
+  englishRateGrant
 } from './english.js';
 import { PAIR_TASKS, SCENES as ENGLISH_SCENES } from './english-tasks.js';
 import { ERROR_TYPES, aiEnabled, annotateUtterance, draftTask, feedbackFor, roleplayTurn } from './english-ai.js';
@@ -4005,7 +4006,7 @@ export const syncManabaNow = onRequest({ region: 'asia-northeast1' }, async (req
 // 英語 (64.0〜)
 //   ルールと計算は english.js、タスク集は english-tasks.js、LLM は english-ai.js。設計書は docs/english-design.md。
 //   記録は english_state/{uid} (Cloud Functions だけが読み書き)。ペア回は english_pairs/{id}。
-//   英語レートはアプリのレート (players.score) とは別物で、増減ログにも残さない。
+//   英語力 (実力の指標) はアプリのレートとは別物。練習で得た XP の分だけアプリのレート (players.score) を払い、増減ログ (source english) に残す。
 //   LLM の呼び出しは遅いのでトランザクションの外で行い、結果だけをトランザクションで書く。
 // -----------------------------------------------------------------
 const ENGLISH_STATE = 'english_state';
@@ -4023,14 +4024,48 @@ async function readEnglish(uid, username) {
 
 /** 1回の操作を記録に書く。step(state, nowMs) が返したものを payload として返す */
 async function runEnglishStep(uid, username, step) {
-  return db.runTransaction(async tx => {
+  const r = await db.runTransaction(async tx => {
     const doc = await tx.get(englishStateRef(uid));
+    const playerSnap = await tx.get(playerQuery(username));
     const nowMs = Date.now();
     const state = normalizeEnglishState(doc.exists ? doc.data() : null, username, nowMs);
+    const xpBefore = state.xp;
     const out = await step(state, nowMs, tx);
+    const paid = payEnglishRate(tx, playerSnap, state, username, state.xp - xpBefore, nowMs);
     tx.set(englishStateRef(uid), JSON.parse(JSON.stringify({ ...state, updatedAt: new Date(nowMs).toISOString() })));
-    return { state, nowMs, out };
+    return { state, nowMs, out, paid };
   });
+  if (r.paid > 0) await rebuildRateChartQuietly('english');
+  return r;
+}
+
+/**
+ * 練習で増えた XP をレート (アプリの通貨) にして players へ足し、増減ログを残す (64.2〜)。
+ * 量と1日の上限は english.js の englishRateGrant。トランザクションの中で、読み込み (playerSnap) を済ませてから呼ぶ
+ */
+function payEnglishRate(tx, playerSnap, state, username, xpDelta, nowMs) {
+  if (!(xpDelta > 0) || !playerSnap || playerSnap.empty) return 0;
+  const amount = englishRateGrant(state, xpDelta, nowMs);
+  if (!amount) return 0;
+  const playerDoc = playerSnap.docs[0];
+  const name = playerDoc.get('name') || username;
+  const beforeScore = normalizeRate(playerDoc.get('score'));
+  const afterScore = beforeScore + amount;
+  const at = new Date(nowMs).toISOString();
+  tx.update(playerDoc.ref, { score: afterScore });
+  const historyId = rateHistoryDocId(name, at);
+  tx.set(db.collection('point_history').doc(historyId), {
+    id: historyId,
+    player: name,
+    beforeScore,
+    afterScore,
+    delta: amount,
+    source: 'english',
+    reason: `英語の練習 ${xpDelta} XP`,
+    actor: 'english',
+    createdAt: at
+  });
+  return amount;
 }
 
 function englishView(state, nowMs, username, extra = {}) {
@@ -4172,6 +4207,7 @@ function addEnglishXp(state, key, amount, nowMs) {
 }
 
 async function englishPairAction(uid, username, action, body) {
+  let paidRate = false; // ペア回の XP でレートを払ったら、レート推移グラフを作り直す
   if (action === 'pairCreate') {
     const partnerUid = String(body.partner || '');
     if (!partnerUid || partnerUid === uid) throw new EnglishError(400, '相手を選んでください。');
@@ -4222,17 +4258,21 @@ async function englishPairAction(uid, username, action, body) {
       if (c.approved) return p;
       const byRef = englishStateRef(c.by);
       const byDoc = await tx.get(byRef);
+      const byName = byDoc.exists ? byDoc.get('username') : null;
+      const byPlayer = byName ? await tx.get(playerQuery(byName)) : null;
       const given = (p.corrections || []).filter(x => x.by === c.by && x.approved).length;
       c.approved = true;
-      tx.set(ref, p);
       if (byDoc.exists && given * 5 < 15) {
         const nowMs = Date.now();
-        const st = normalizeEnglishState(byDoc.data(), byDoc.get('username'), nowMs);
+        const st = normalizeEnglishState(byDoc.data(), byName, nowMs);
         addEnglishXp(st, 'pairCorrection', 5, nowMs);
+        if (payEnglishRate(tx, byPlayer, st, byName, 5, nowMs)) paidRate = true;
         tx.set(byRef, JSON.parse(JSON.stringify(st)));
       }
+      tx.set(ref, p);
       return p;
     });
+    if (paidRate) await rebuildRateChartQuietly('english');
     return { pair: publicPair(pair, uid) };
   }
   if (action === 'pairFinish') {
@@ -4242,16 +4282,19 @@ async function englishPairAction(uid, username, action, body) {
       const p = doc.data();
       const meRef = englishStateRef(uid);
       const meDoc = await tx.get(meRef);
+      const mePlayer = await tx.get(playerQuery(username));
       if (p.finished && p.finished[uid]) return p;
       p.finished = { ...(p.finished || {}), [uid]: new Date().toISOString() };
       tx.set(ref, p);
       const nowMs = Date.now();
       const st = normalizeEnglishState(meDoc.exists ? meDoc.data() : null, username, nowMs);
       addEnglishXp(st, 'pair', 50, nowMs);
+      if (payEnglishRate(tx, mePlayer, st, username, 50, nowMs)) paidRate = true;
       st.lastPairAt = new Date(nowMs).toISOString();
       tx.set(meRef, JSON.parse(JSON.stringify(st)));
       return p;
     });
+    if (paidRate) await rebuildRateChartQuietly('english');
     return { pair: publicPair(pair, uid) };
   }
   throw new EnglishError(400, '不明な操作です。');
@@ -4366,6 +4409,7 @@ export const english = onRequest({ region: 'asia-northeast1', timeoutSeconds: 12
       const r = await runEnglishStep(uid, username, write);
       state = r.state;
       nowMs = r.nowMs;
+      if (r.paid) payload.ratePaid = r.paid;
     } else {
       state = await readEnglish(uid, username);
     }
