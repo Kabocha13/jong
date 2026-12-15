@@ -109,9 +109,14 @@ function taskBlock(task) {
   ].join('\n');
 }
 
+// 英語の音声認識は日本語の固有名詞 (地名・人名・店名・料理名など) を英単語に崩して書くことが多い (例: Shibuya → "she view ya")。
+// 発音の問題ではないので、誤り・発音練習の対象にしない
+const JP_NAMES = 'The recognizer is set to US English, so Japanese proper nouns and Japanese words (places, people, shops, foods, events) are often written as unrelated English words. Read them as the intended Japanese word, never count them as errors, and never list them in asrSuspects (they are not pronunciation problems).';
+
 const ANNOTATE_SYSTEM = [
   'You are a strict, consistent annotator of Japanese adult learners’ spontaneous English speech for a fluency-and-accuracy tracking app.',
   'The transcript comes from automatic speech recognition, so fillers may be missing and some words may be misheard; do not count likely misrecognitions as grammar errors, list them in asrSuspects instead.',
+  JP_NAMES,
   'Segment into clauses (count independent and dependent finite clauses; a fragment that functions as an answer counts as one clause).',
   'An error is a grammar, usage, or word-order problem a proficient listener would notice. Ignore pronunciation, fillers, and repetitions.',
   'errors: list every error you counted, at most 12, each with the learner’s exact words.',
@@ -149,6 +154,7 @@ export async function annotateUtterance({ task, transcript }) {
 export async function feedbackFor({ task, transcripts, errors, focusType, savedPhrases, drillWord }) {
   const system = [
     'You give post-task feedback to a Japanese adult learner of English who just repeated the same talk three times.',
+    JP_NAMES,
     'Pick only 2-3 corrections from the provided agreed error list (never invent new ones). If a focus error type is given, prioritise it.',
     'Prefer errors that recur across the three attempts and that matter for being understood.',
     'stuck: find up to 2 places where the learner clearly struggled to find words (restarts, abandoned phrases, very short or vague wording) and give two natural ways to say it.',
@@ -186,6 +192,7 @@ const ROLEPLAY_SCHEMA = {
 export async function roleplayTurn({ task, turns, savedPhrases, twistUsed, phraseScenes }) {
   const system = [
     'You play the other person in a task-based English role-play with a Japanese adult learner. Stay in character; never teach or explain.',
+    JP_NAMES,
     'Rules: at most 2 short sentences per turn so the learner speaks more.',
     'If the learner’s meaning is unclear, ask back using the correct form (a recast). Let understandable errors pass.',
     'At least once, give an unexpected response that pushes the learner off any prepared script (the scenario twist is a good choice).',

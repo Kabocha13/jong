@@ -612,7 +612,8 @@ async function roleplayStep(s, task) {
             mic.textContent = '🎤 話す';
             mic.disabled = false;
             input.value = `${input.value} ${out.transcript}`.trim();
-            if (input.value) send.click();
+            // 日本語の固有名詞は英語の音声認識で崩れやすいので、すぐには送らず直せるようにする
+            if (input.value) { input.focus(); toast('聞き取りを確認し、固有名詞などが違えば直してから送ってください。'); }
             return;
         }
         try {
