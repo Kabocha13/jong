@@ -185,28 +185,54 @@ export function analyzeFrames(frames) {
 }
 
 // ---- 読み上げ (ロールプレイの相手役・定型句の手本) ----
-let voices = [];
-function loadVoices() {
-    if (!window.speechSynthesis) return;
-    voices = window.speechSynthesis.getVoices().filter(v => /^en(-|_)/i.test(v.lang));
+//   iPhone (WKWebView) は声の一覧が後から届き、voiceschanged も来ないことがある。声を決めずに読むと
+//   端末の言語 (日本語) の声でカタカナ英語になるので、読むたびに一覧を取り直し、届くまで少し待つ。
+const isEnglish = v => /^en([-_]|$)/i.test(v.lang || '');
+function englishVoices() {
+    if (!window.speechSynthesis) return [];
+    return window.speechSynthesis.getVoices().filter(isEnglish);
 }
-if (window.speechSynthesis) {
-    loadVoices();
-    window.speechSynthesis.onvoiceschanged = loadVoices;
+function pickVoice(list) {
+    const us = list.filter(v => /^en[-_]US/i.test(v.lang));
+    const pool = us.length ? us : list;
+    return pool.find(v => /Samantha|Google US|Jenny|Aria/i.test(v.name))
+        || pool.find(v => v.localService && /enhanced|premium/i.test(v.name))
+        || pool.find(v => v.localService)
+        || pool[0] || null;
 }
+let voicesReady = null;
+function waitVoices(ms = 1500) {
+    if (englishVoices().length) return Promise.resolve();
+    if (!voicesReady) {
+        voicesReady = new Promise(resolve => {
+            const t0 = Date.now();
+            const tick = () => {
+                if (englishVoices().length || Date.now() - t0 >= ms) { voicesReady = null; resolve(); return; }
+                setTimeout(tick, 100);
+            };
+            tick();
+        });
+    }
+    return voicesReady;
+}
+if (window.speechSynthesis) window.speechSynthesis.getVoices();
 
 export function speak(text, { rate = 0.95 } = {}) {
     return new Promise(resolve => {
         if (!window.speechSynthesis || !text) { resolve(); return; }
-        window.speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(text);
-        u.lang = 'en-US';
-        u.rate = rate;
-        const v = voices.find(x => /en-US/i.test(x.lang) && /Samantha|Google US|Jenny|Aria/i.test(x.name)) || voices.find(x => /en-US/i.test(x.lang)) || voices[0];
-        if (v) u.voice = v;
-        u.onend = () => resolve();
-        u.onerror = () => resolve();
-        window.speechSynthesis.speak(u);
+        const say = () => {
+            window.speechSynthesis.cancel();
+            const u = new SpeechSynthesisUtterance(text);
+            u.lang = 'en-US';
+            u.rate = rate;
+            const v = pickVoice(englishVoices());
+            if (v) { u.voice = v; u.lang = v.lang; }
+            u.onend = () => resolve();
+            u.onerror = () => resolve();
+            window.speechSynthesis.speak(u);
+        };
+        // 一覧が既にあればタップの中のまま読む (iPhone はタップの外だと鳴らないことがある)
+        if (englishVoices().length) say(); else waitVoices().then(say);
     });
 }
 
@@ -215,6 +241,7 @@ export function primeSpeech() {
     if (!window.speechSynthesis) return;
     try {
         const u = new SpeechSynthesisUtterance(' ');
+        u.lang = 'en-US';
         u.volume = 0;
         window.speechSynthesis.speak(u);
     } catch (e) { /* */ }

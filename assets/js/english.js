@@ -3,7 +3,7 @@
 //   測定 (転移テスト・保持テスト・基準録音) は準備1分 (保持テストは無し) → 2分
 //   ユーザーが入れた文字や文字起こしは textContent でだけ画面に出す (innerHTML は使わない)
 
-import { analyzeFrames, primeSpeech, recordingSupported, speak, speechRecognitionSupported, startRecording } from './english-audio.js?v=64.0';
+import { analyzeFrames, primeSpeech, recordingSupported, speak, speechRecognitionSupported, startRecording } from './english-audio.js?v=64.1';
 
 const $ = id => document.getElementById(id);
 
@@ -612,7 +612,8 @@ async function roleplayStep(s, task) {
             mic.textContent = '🎤 話す';
             mic.disabled = false;
             input.value = `${input.value} ${out.transcript}`.trim();
-            if (input.value) send.click();
+            // 日本語の固有名詞は英語の音声認識で崩れやすいので、すぐには送らず直せるようにする
+            if (input.value) { input.focus(); toast('聞き取りを確認し、固有名詞などが違えば直してから送ってください。'); }
             return;
         }
         try {
