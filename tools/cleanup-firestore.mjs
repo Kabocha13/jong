@@ -1,14 +1,16 @@
-// Firestore の整理 (63.1)。廃止した機能の中身を持ち主へ返し、コレクションと、もう読まない項目を消す。
+// Firestore の整理 (63.1・63.2)。廃止した機能の中身を持ち主へ返し、コレクションと、もう読まない項目を消す。
 //
 //   node tools/cleanup-firestore.mjs           # 確認だけ (何を消すか・返すかを数えて出す。書き込まない)
 //   node tools/cleanup-firestore.mjs --apply   # 反映する
 //
 // 認証は Application Default Credentials を使う
 // (gcloud auth application-default login か GOOGLE_APPLICATION_CREDENTIALS=鍵.json)。
-// 順番: functions を 63.1 にデプロイ → このスクリプト (確認 → --apply) → hosting → firestore。
-//   functions が先なのは、63.1 のサーバーが lotteries・gift_codes を読み書きせず、古い画面からの保存も断るから
-//   (hosting を先に出すと、62.x のサーバーが「lotteries の無い保存」を受けて宝くじを全部消してしまい、返す元が無くなる)。
-// 何度走らせても同じ結果になる (返したら宝くじ・航海のドキュメントに印を付け、二重に返さない)。
+// 順番: functions を 63.2 にデプロイ → このスクリプト (確認 → --apply) → hosting → firestore。
+//   functions が先なのは、新しいサーバーが lotteries・gift_codes・sports_bets・career_posts を読み書きせず、
+//   古い画面からの保存も断るから (hosting を先に出すと、前のサーバーが「sports_bets の無い保存」を受けて
+//   くじを全部消してしまい、返す元が無くなる)。
+// 63.1 のときに一度走らせていても、もう一度走らせてよい。何度走らせても同じ結果になる
+// (返したら宝くじ・航海・スポーツくじのドキュメントに印を付け、二重に返さない)。
 // 終わったら管理画面の「📈 レート推移グラフ」から作り直す。
 //
 // やること
@@ -17,6 +19,9 @@
 //              ticketPrice × いまの会員の割引) を返す。発表のあとで受け取っていない当たりは当せん金を払う。外れは何もしない。
 //      航海: 最終秘宝 (treasureCents) と、誰も当てていないジャックポット (jpCents) を、12/22 の山分けと同じく
 //            周回数で割って払う (1人ぶんは切り捨て。12/22 の山分けが済んでいたら最終秘宝は払わない)。
+//      スポーツくじ: 結果の出ていない投票 (isWin が null。確定 SETTLED のくじは除く) は賭けた額をそのまま返す。
+//            当たり (払い済み)・外れは何もしない。
+//      players にいない人 (消した人) には払わず、名前と額を出すだけにする。
 //   2. 廃止した機能のコレクションを丸ごと消す (OBSOLETE_COLLECTIONS)
 //   3. players・casino_accounts から、もう読まない項目を消す (OBSOLETE_FIELDS)
 //   4. どれにも当てはまらない知らないコレクションは名前と件数を出すだけ (消さない)
@@ -34,7 +39,7 @@ const APPLY = process.argv.includes('--apply');
 // いまのコードが読み書きしているコレクション (消さない)
 const KEEP_COLLECTIONS = new Set([
   'players', 'player_secrets', 'player_activity', 'point_history', 'rate_chart', 'settings',
-  'sports_bets', 'speedstorm_records', 'career_posts', 'manaba_credentials', 'manaba_assignments',
+  'speedstorm_records', 'manaba_credentials', 'manaba_assignments',
   'push_tokens', 'attendance_notices', 'bonus_runs', 'rate_reversion_runs', 'loans', 'underground',
   'casino_accounts', 'casino_notices', 'casino_sessions', 'slot_states', 'hl_games',
   'bj_tables', 'bj_public', 'gappori_tables', 'gappori_public', 'bingo_public', 'bingo_cards',
@@ -56,7 +61,9 @@ const OBSOLETE_COLLECTIONS = [
   ['voyage_public', '航海 (63.1 で廃止。払い終えてから消す)'],
   ['voyage_players', '航海 (63.1 で廃止。払い終えてから消す)'],
   ['lotteries', '宝くじ (63.1 で廃止。返し終えてから消す)'],
-  ['gift_codes', 'プレゼントコード (63.1 で廃止。残高は持たない)']
+  ['gift_codes', 'プレゼントコード (63.1 で廃止。残高は持たない)'],
+  ['sports_bets', 'スポーツくじ (63.2 で廃止。返し終えてから消す)'],
+  ['career_posts', '就活の投稿 (63.2 で廃止。どこにも出していなかった)']
 ];
 
 // もう読まない項目。{ コレクション: [項目] }
@@ -108,9 +115,18 @@ async function cleanFields() {
   }
 }
 
-const ACTOR = 'cleanup_63_1';
+const ACTOR = 'cleanup_63';
 const RATE_EXCLUDED_PLAYERS = new Set(['3mahjong']);
 let refundFailures = 0;
+let knownPlayers = null;   // players にいる人の名前 (main の最初に読む)
+let unknownWagers = 0;     // 結果の欄 (isWin) の無いスポーツくじの投票。あれば sports_bets を消さない
+
+/** 払わない理由 (無ければ '')。レート対象外の人と、players にいない人には払わない */
+function skipReason(player) {
+  if (RATE_EXCLUDED_PLAYERS.has(player)) return 'レート対象外なので払わない';
+  if (!knownPlayers.has(player)) return '⚠ players にいないので払わない';
+  return '';
+}
 
 function normalizeRate(value) {
   const number = Number(value);
@@ -190,7 +206,8 @@ async function refundLotteries() {
     for (const [player, { price, prize }] of owed) {
       const amount = Math.floor(price) + Math.round(prize);
       if (amount <= 0) continue;
-      if (RATE_EXCLUDED_PLAYERS.has(player)) { log(`    ${player}: ${yen(amount)} (レート対象外なので払わない)`); continue; }
+      const skip = skipReason(player);
+      if (skip) { log(`    ${player}: ${yen(amount)} (${skip})`); continue; }
       const reason = announced
         ? `宝くじ「${lottery.name || doc.id}」終了のため、受け取っていない当せん金を払い戻し`
         : `宝くじ「${lottery.name || doc.id}」終了のため、購入額を返却`;
@@ -218,6 +235,10 @@ async function payVoyagePool() {
   const shares = players.docs
     .map(doc => ({ player: String(doc.get('player') || ''), laps: Number.isFinite(doc.get('laps')) ? Math.max(0, doc.get('laps')) : 0 }))
     .filter(entry => entry.player && !RATE_EXCLUDED_PLAYERS.has(entry.player));
+  shares.filter(entry => entry.laps > 0 && !knownPlayers.has(entry.player)).forEach(entry => {
+    log(`    ${entry.player}: ${entry.laps}周 (⚠ players にいないので山分けに入れない)`);
+  });
+  shares.splice(0, shares.length, ...shares.filter(entry => knownPlayers.has(entry.player)));
   const totalLaps = shares.reduce((sum, entry) => sum + entry.laps, 0);
   if (totalLaps <= 0) return log('  周回した人がいないので払えません (残します)');
   const winners = shares
@@ -238,6 +259,49 @@ async function payVoyagePool() {
   log(`  ${winners.length}人に合計 +${yen(paid)} ${APPLY ? 'を払いました' : 'を払います'} (周回の合計 ${totalLaps}周)`);
 }
 
+/**
+ * スポーツくじ: 結果の出ていない投票は賭けた額を返す。
+ * 投票したとき、画面は賭けた額 (wager.amount) をそのままレートから引いていた。
+ * 当たりは確定のときに amount × 倍率 を払い済み、外れは返さない。確定 (SETTLED) のくじに結果待ちは残らない
+ */
+async function refundSportsBets() {
+  log('\n[1-c] スポーツくじ (sports_bets)');
+  const snapshot = await db.collection('sports_bets').get();
+  if (snapshot.empty) return log('  ありません');
+  let total = 0;
+  for (const doc of snapshot.docs) {
+    const bet = doc.data();
+    const label = bet.matchName || doc.id;
+    const wagers = Array.isArray(bet.wagers) ? bet.wagers : [];
+    if (bet.status === 'SETTLED') { log(`  「${label}」 確定済み → 何もしない`); continue; }
+    const owed = new Map();   // player -> 額
+    const unknown = [];
+    wagers.forEach(wager => {
+      if (!wager || !wager.player) return;
+      if (wager.isWin === undefined) { unknown.push(wager); return; }
+      if (wager.isWin !== null) return;
+      const amount = Math.max(0, Math.round(Number(wager.amount) || 0));
+      if (amount) owed.set(wager.player, (owed.get(wager.player) || 0) + amount);
+    });
+    log(`  「${label}」 ${bet.status || '(状態なし)'} → 結果待ちの投票を返す (${owed.size}人)`);
+    unknown.forEach(wager => log(`    ⚠ 結果の欄 (isWin) の無い投票: ${wager.player} ${yen(Number(wager.amount) || 0)} (返しません)`));
+    unknownWagers += unknown.length;
+    const done = doc.get('refund63') || {};
+    for (const [player, amount] of owed) {
+      const skip = skipReason(player);
+      if (skip) { log(`    ${player}: ${yen(amount)} (${skip})`); continue; }
+      log(`    ${player}: +${yen(amount)}${done[player] ? ' (返し済み)' : ''}`);
+      if (!done[player]) total += amount;
+      await payOne({
+        player, amount, source: 'retired_refund',
+        reason: `スポーツくじ「${label}」終了のため、結果の出ていない賭け金を返却`,
+        markRef: doc.ref, markField: 'refund63', key: player
+      });
+    }
+  }
+  log(`  合計 +${yen(total)} ${APPLY ? 'を返しました' : 'を返します'}`);
+}
+
 /** players にある項目の名前を全部出す (ほかに使っていない項目がないか見るため) */
 async function listPlayerFields() {
   log('\n[参考] players にある項目');
@@ -250,10 +314,12 @@ async function listPlayerFields() {
 async function main() {
   log(APPLY ? '★ 反映します (--apply)' : '確認だけです。反映するときは --apply を付けてください。');
 
+  knownPlayers = new Set((await db.collection('players').get()).docs.map(doc => String(doc.get('name') || '')));
   await refundLotteries();
   await payVoyagePool();
+  await refundSportsBets();
   if (refundFailures) {
-    log(`\n払えなかった人が ${refundFailures} 人いるので、宝くじ・航海のコレクションは消さずに止めます。直してからもう一度走らせてください。`);
+    log(`\n払えなかった人が ${refundFailures} 人いるので、コレクションは何も消さずに止めます。直してからもう一度走らせてください。`);
     process.exitCode = 1;
     return;
   }
@@ -262,6 +328,10 @@ async function main() {
   const aikankakuOk = await guardAikankaku();
   for (const [name, why] of OBSOLETE_COLLECTIONS) {
     if (name === 'aikankaku_days' && !aikankakuOk) continue;
+    if (name === 'sports_bets' && unknownWagers) {
+      log(`  ⚠ sports_bets に結果の欄 (isWin) の無い投票が ${unknownWagers} 件あるので消しません (中身を確かめて、返すなら手で返してから消す)`);
+      continue;
+    }
     const count = await deleteCollection(name);
     log(`  ${name}: ${count} 件${count ? (APPLY ? 'を消しました' : 'を消します') : ' (ありません)'}  … ${why}`);
   }
