@@ -14,6 +14,8 @@ assets/js/adsense-config.js
 # 英会話 (63.2 で廃止) のレッスン台本の写し。前に Hosting の predeploy で作っていた。
 # 手元に残っていると Hosting に上がってしまうので消すこと (間違えてコミットしないように、ここには残しておく)
 assets/js/english-lessons.js
+# 航海 (63.1 で廃止) のルールの写し。同じく前に predeploy で作っていたので、手元に残っていたら消す
+assets/js/voyage-rules.js
 
 # Firebase service account keys must stay local.
 *serviceAccount*.json
