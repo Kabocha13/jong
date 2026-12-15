@@ -122,6 +122,31 @@ import {
   publicBingo
 } from './bingo.js';
 
+import {
+  EnglishError,
+  addCustomTask,
+  applyAnnotation,
+  applySelfCheck,
+  calibrationReport,
+  deleteCustomTask,
+  deletePhrase,
+  findTask,
+  finishSession,
+  normalizeEnglishState,
+  publicTask,
+  ratedUtterances,
+  recordRetry,
+  recordRoleplayTurn,
+  recordUtterance,
+  replayRatings,
+  savePhrase,
+  scriptedLine,
+  startSession,
+  statusView as englishStatusView
+} from './english.js';
+import { PAIR_TASKS, SCENES as ENGLISH_SCENES } from './english-tasks.js';
+import { ERROR_TYPES, aiEnabled, annotateUtterance, draftTask, feedbackFor, roleplayTurn } from './english-ai.js';
+
 const app = admin.initializeApp();
 const db = getFirestore(app, 'q-jong');
 const MASTER_USERNAME = 'Kabocha';
@@ -3973,5 +3998,385 @@ export const syncManabaNow = onRequest({ region: 'asia-northeast1' }, async (req
   } catch (error) {
     console.error(error);
     res.status(500).json({ status: 'error', message: error.message });
+  }
+});
+
+// -----------------------------------------------------------------
+// 英語 (64.0〜)
+//   ルールと計算は english.js、タスク集は english-tasks.js、LLM は english-ai.js。設計書は docs/english-design.md。
+//   記録は english_state/{uid} (Cloud Functions だけが読み書き)。ペア回は english_pairs/{id}。
+//   英語レートはアプリのレート (players.score) とは別物で、増減ログにも残さない。
+//   LLM の呼び出しは遅いのでトランザクションの外で行い、結果だけをトランザクションで書く。
+// -----------------------------------------------------------------
+const ENGLISH_STATE = 'english_state';
+const ENGLISH_PAIRS = 'english_pairs';
+const RECORDING_KEEP_DAYS = 180;
+
+function englishStateRef(uid) {
+  return db.collection(ENGLISH_STATE).doc(uid);
+}
+
+async function readEnglish(uid, username) {
+  const doc = await englishStateRef(uid).get();
+  return normalizeEnglishState(doc.exists ? doc.data() : null, username, Date.now());
+}
+
+/** 1回の操作を記録に書く。step(state, nowMs) が返したものを payload として返す */
+async function runEnglishStep(uid, username, step) {
+  return db.runTransaction(async tx => {
+    const doc = await tx.get(englishStateRef(uid));
+    const nowMs = Date.now();
+    const state = normalizeEnglishState(doc.exists ? doc.data() : null, username, nowMs);
+    const out = await step(state, nowMs, tx);
+    tx.set(englishStateRef(uid), JSON.parse(JSON.stringify({ ...state, updatedAt: new Date(nowMs).toISOString() })));
+    return { state, nowMs, out };
+  });
+}
+
+function englishView(state, nowMs, username, extra = {}) {
+  return { ...englishStatusView(state, { nowMs, aiEnabled: aiEnabled(), username }), errorTypes: ERROR_TYPES, ...extra };
+}
+
+/** 保存期間を過ぎた録音を消す (基準録音は残す)。失敗しても本来の処理は止めない */
+async function pruneEnglishRecordings(uid, username) {
+  try {
+    const cutoff = Date.now() - RECORDING_KEEP_DAYS * 86400000;
+    const state = await readEnglish(uid, username);
+    const old = state.recordings.filter(r => Date.parse(r.at) < cutoff && r.kind !== 'baseline' && r.kind !== 'baselineRepeat');
+    if (!old.length) return;
+    const bucket = admin.storage().bucket();
+    await Promise.all(old.map(r => bucket.file(r.path).delete().catch(() => null)));
+    await runEnglishStep(uid, username, s => {
+      const gone = new Set(old.map(r => r.path));
+      s.recordings = s.recordings.filter(r => !gone.has(r.path));
+    });
+  } catch (error) {
+    console.warn('英語の録音の整理に失敗しました:', error.message);
+  }
+}
+
+/** 事後フィードバック。AI があれば注釈 (測定する発話と3回目) → 指摘・言い方・定型句。無ければ本人のチェック用の項目だけ返す */
+async function englishFeedback(uid, username, body) {
+  const state = await readEnglish(uid, username);
+  const s = state.current;
+  if (!s || s.id !== String(body.sessionId || '')) throw new EnglishError(409, 'セッションが見つかりません。');
+  if (!aiEnabled()) return { ai: false };
+  if (s.ai && s.ai.feedback) return { ai: true, feedback: s.ai.feedback };
+  const targets = new Map();
+  ratedUtterances(s).forEach(u => targets.set(u.n, u));
+  if (s.mode === 'normal') {
+    const u3 = s.utterances.find(u => u.n === 3);
+    const u1 = s.utterances.find(u => u.n === 1);
+    if (u3) targets.set(3, u3);
+    if (u1) targets.set(1, u1);
+  }
+  const byUtterance = {};
+  await Promise.all([...targets.values()].map(async u => {
+    if (!u.transcript || u.transcript.split(/\s+/).length < 8) return;
+    const task = findTask(state, u.taskId);
+    byUtterance[u.n] = await annotateUtterance({ task, transcript: u.transcript });
+  }));
+  const errors = Object.values(byUtterance).flatMap(a => a.errors);
+  const asrSuspects = [...new Set(Object.values(byUtterance).flatMap(a => a.asrSuspects))];
+  const mainTask = findTask(state, s.taskIds[0]);
+  const fb = await feedbackFor({
+    task: mainTask,
+    transcripts: s.utterances.filter(u => u.n >= 1 && u.taskId === s.taskIds[0]).map(u => u.transcript),
+    errors,
+    focusType: s.focus ? s.focus.type : null,
+    savedPhrases: state.phrases.map(p => p.text),
+    drillWord: asrSuspects[0] || null
+  });
+  const ai = {
+    byUtterance,
+    corrections: fb.corrections,
+    errorTypes: [...new Set(errors.map(e => e.type))],
+    asrSuspects,
+    drillWords: asrSuspects[0] ? { [asrSuspects[0].toLowerCase()]: fb.drillWords } : {},
+    feedback: { corrections: fb.corrections, stuck: fb.stuck, phraseCandidates: fb.phraseCandidates, achieved: Object.fromEntries(Object.entries(byUtterance).map(([n, a]) => [n, a.achieved])) }
+  };
+  await runEnglishStep(uid, username, st => applyAnnotation(st, s.id, ai));
+  return { ai: true, feedback: ai.feedback };
+}
+
+async function englishRoleplay(uid, username, body) {
+  const state = await readEnglish(uid, username);
+  const s = state.current;
+  if (!s || s.id !== String(body.sessionId || '')) throw new EnglishError(409, 'セッションが見つかりません。');
+  const task = findTask(state, s.taskIds[0]);
+  const userText = String(body.text || '').slice(0, 1200);
+  const turns = [...s.roleplay.turns];
+  if (!turns.length) {
+    // 最初の1ターンは相手役から
+    const r = await runEnglishStep(uid, username, st => recordRoleplayTurn(st, { sessionId: s.id, reply: task.opener, nowMs: Date.now() }));
+    return { reply: task.opener, roleplay: r.state.current.roleplay, ai: aiEnabled() };
+  }
+  if (!userText.trim()) throw new EnglishError(400, '返事が空です。');
+  turns.push({ who: 'me', text: userText });
+  let reply;
+  let achieved = null;
+  let done = false;
+  if (aiEnabled()) {
+    const twistUsed = turns.filter(t => t.who === 'ai').length >= 2;
+    const out = await roleplayTurn({ task, turns, savedPhrases: state.phrases.map(p => p.text), twistUsed, phraseScenes: Math.max(0, turns.filter(t => t.who === 'ai').length - 1) });
+    reply = out.reply;
+    achieved = out.achieved;
+    done = out.done;
+  } else {
+    const aiTurns = turns.filter(t => t.who === 'ai').length;
+    reply = scriptedLine(task, aiTurns);
+    done = aiTurns >= 4;
+  }
+  const r = await runEnglishStep(uid, username, st => recordRoleplayTurn(st, { sessionId: s.id, userText, reply, achieved, done, nowMs: Date.now() }));
+  return { reply, roleplay: r.state.current.roleplay, ai: aiEnabled() };
+}
+
+// ---- ペア回 (設計書 5.7) ----
+async function englishPartners(uid) {
+  const snap = await db.collection(ENGLISH_STATE).select('username').get();
+  return snap.docs.filter(d => d.id !== uid).map(d => ({ uid: d.id, username: d.get('username') })).filter(p => p.username);
+}
+
+async function myPairs(uid) {
+  const snap = await db.collection(ENGLISH_PAIRS).where('members', 'array-contains', uid).get();
+  const weekAgo = Date.now() - 14 * 86400000;
+  return snap.docs.map(d => d.data()).filter(p => Date.parse(p.createdAt) >= weekAgo)
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+    .map(p => publicPair(p, uid));
+}
+
+function publicPair(p, uid) {
+  const task = PAIR_TASKS.find(t => t.id === p.taskId);
+  const role = p.roles[uid];
+  const partnerUid = p.members.find(m => m !== uid);
+  return {
+    id: p.id,
+    title: task.title,
+    goal: task.goal,
+    myCard: task[role],
+    role,
+    partner: p.names[partnerUid],
+    createdAt: p.createdAt,
+    finished: Boolean(p.finished && p.finished[uid]),
+    partnerFinished: Boolean(p.finished && p.finished[partnerUid]),
+    // 自分が受けた訂正 (承認すると相手に XP) と、自分が送った訂正
+    received: (p.corrections || []).map((c, i) => ({ ...c, index: i })).filter(c => c.to === uid),
+    sent: (p.corrections || []).filter(c => c.by === uid)
+  };
+}
+
+function addEnglishXp(state, key, amount, nowMs) {
+  state.xp += amount;
+  state.xpLog.unshift({ at: new Date(nowMs).toISOString(), key, amount });
+  state.xpLog = state.xpLog.slice(0, 60);
+}
+
+async function englishPairAction(uid, username, action, body) {
+  if (action === 'pairCreate') {
+    const partnerUid = String(body.partner || '');
+    if (!partnerUid || partnerUid === uid) throw new EnglishError(400, '相手を選んでください。');
+    const partnerDoc = await englishStateRef(partnerUid).get();
+    if (!partnerDoc.exists) throw new EnglishError(404, '相手はまだ英語タブを使っていません。');
+    const recent = await myPairs(uid);
+    const used = new Set(recent.map(p => p.title));
+    const pool = PAIR_TASKS.filter(t => !used.has(t.title));
+    const task = (pool.length ? pool : PAIR_TASKS)[randomInt((pool.length ? pool : PAIR_TASKS).length)];
+    const ref = db.collection(ENGLISH_PAIRS).doc();
+    const pair = {
+      id: ref.id,
+      taskId: task.id,
+      members: [uid, partnerUid],
+      names: { [uid]: username, [partnerUid]: partnerDoc.get('username') },
+      roles: { [uid]: 'a', [partnerUid]: 'b' },
+      createdAt: new Date().toISOString(),
+      corrections: [],
+      finished: {}
+    };
+    await ref.set(pair);
+    return { pair: publicPair(pair, uid) };
+  }
+  const ref = db.collection(ENGLISH_PAIRS).doc(String(body.pairId || ''));
+  if (action === 'pairCorrection') {
+    const text = String(body.text || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    if (!text) throw new EnglishError(400, '訂正の内容を入れてください。');
+    const pair = await db.runTransaction(async tx => {
+      const doc = await tx.get(ref);
+      if (!doc.exists || !doc.get('members').includes(uid)) throw new EnglishError(404, 'ペア回が見つかりません。');
+      const p = doc.data();
+      if ((p.corrections || []).length >= 60) throw new EnglishError(409, '訂正はこれ以上記録できません。');
+      p.corrections = [...(p.corrections || []), { by: uid, to: p.members.find(m => m !== uid), text, at: new Date().toISOString(), approved: false }];
+      tx.set(ref, p);
+      return p;
+    });
+    return { pair: publicPair(pair, uid) };
+  }
+  if (action === 'pairApprove') {
+    // 受けた訂正を承認すると、訂正した人に 5 XP (1回のペア回で上限 15)
+    const index = Number(body.index);
+    const pair = await db.runTransaction(async tx => {
+      const doc = await tx.get(ref);
+      if (!doc.exists || !doc.get('members').includes(uid)) throw new EnglishError(404, 'ペア回が見つかりません。');
+      const p = doc.data();
+      const c = (p.corrections || [])[index];
+      if (!c || c.to !== uid) throw new EnglishError(400, '承認できる訂正ではありません。');
+      if (c.approved) return p;
+      const byRef = englishStateRef(c.by);
+      const byDoc = await tx.get(byRef);
+      const given = (p.corrections || []).filter(x => x.by === c.by && x.approved).length;
+      c.approved = true;
+      tx.set(ref, p);
+      if (byDoc.exists && given * 5 < 15) {
+        const nowMs = Date.now();
+        const st = normalizeEnglishState(byDoc.data(), byDoc.get('username'), nowMs);
+        addEnglishXp(st, 'pairCorrection', 5, nowMs);
+        tx.set(byRef, JSON.parse(JSON.stringify(st)));
+      }
+      return p;
+    });
+    return { pair: publicPair(pair, uid) };
+  }
+  if (action === 'pairFinish') {
+    const pair = await db.runTransaction(async tx => {
+      const doc = await tx.get(ref);
+      if (!doc.exists || !doc.get('members').includes(uid)) throw new EnglishError(404, 'ペア回が見つかりません。');
+      const p = doc.data();
+      const meRef = englishStateRef(uid);
+      const meDoc = await tx.get(meRef);
+      if (p.finished && p.finished[uid]) return p;
+      p.finished = { ...(p.finished || {}), [uid]: new Date().toISOString() };
+      tx.set(ref, p);
+      const nowMs = Date.now();
+      const st = normalizeEnglishState(meDoc.exists ? meDoc.data() : null, username, nowMs);
+      addEnglishXp(st, 'pair', 50, nowMs);
+      st.lastPairAt = new Date(nowMs).toISOString();
+      tx.set(meRef, JSON.parse(JSON.stringify(st)));
+      return p;
+    });
+    return { pair: publicPair(pair, uid) };
+  }
+  throw new EnglishError(400, '不明な操作です。');
+}
+
+export const english = onRequest({ region: 'asia-northeast1', timeoutSeconds: 120, memory: '512MiB' }, async (req, res) => {
+  setCors(req, res);
+  if (req.method === 'OPTIONS') {
+    res.status(204).send('');
+    return;
+  }
+  if (req.method !== 'POST') {
+    res.status(405).json({ status: 'error', message: 'Method Not Allowed' });
+    return;
+  }
+  try {
+    const decoded = await getVerifiedAuthToken(req);
+    const username = decoded && decoded.username;
+    if (!username) {
+      res.status(401).json({ status: 'error', message: 'ログインが必要です。マイページでログインし直してください。' });
+      return;
+    }
+    const uid = decoded.uid;
+    const body = req.body || {};
+    const action = String(body.action || 'status');
+    let payload = {};
+    let write = null;
+    switch (action) {
+      case 'status': {
+        const state = await readEnglish(uid, username);
+        const [pairs, partners] = await Promise.all([myPairs(uid), englishPartners(uid)]);
+        res.status(200).json({ status: 'success', ...englishView(state, Date.now(), username, { pairs, partners }) });
+        return;
+      }
+      case 'settings':
+        write = st => {
+          const scenes = body.scenes || {};
+          Object.keys(ENGLISH_SCENES).forEach(k => {
+            const v = Math.round(Number(scenes[k]));
+            if (Number.isFinite(v)) st.settings.scenes[k] = Math.min(100, Math.max(0, v));
+          });
+          if (body.weeklyGoal != null) st.settings.weeklyGoal = Math.min(7, Math.max(2, Math.round(Number(body.weeklyGoal)) || 4));
+        };
+        break;
+      case 'start':
+        write = (st, nowMs) => { startSession(st, { kind: body.kind === 'measure' ? 'measure' : 'normal', nowMs, random: () => randomInt(1e9) / 1e9 }); };
+        break;
+      case 'abandon':
+        write = st => { st.current = null; };
+        break;
+      case 'utterance':
+        write = st => { payload.utterance = recordUtterance(st, { sessionId: String(body.sessionId || ''), n: body.n, raw: body.raw, audioPath: body.audioPath }); };
+        break;
+      case 'feedback':
+        payload = await englishFeedback(uid, username, body);
+        break;
+      case 'selfcheck':
+        write = st => { applySelfCheck(st, String(body.sessionId || ''), body.checks || {}); };
+        break;
+      case 'retry':
+        write = (st, nowMs) => { payload.ok = recordRetry(st, { sessionId: String(body.sessionId || ''), transcript: String(body.transcript || '').slice(0, 4000), nowMs }); };
+        break;
+      case 'phrase':
+        write = (st, nowMs) => { savePhrase(st, { sessionId: body.sessionId ? String(body.sessionId) : null, text: body.text, nowMs }); };
+        break;
+      case 'phraseDelete':
+        write = st => { deletePhrase(st, String(body.text || '')); };
+        break;
+      case 'roleplay':
+        payload = await englishRoleplay(uid, username, body);
+        break;
+      case 'finish':
+        write = (st, nowMs) => { payload.result = finishSession(st, { sessionId: String(body.sessionId || ''), nowMs, selfRoleplay: body.selfRoleplay === true }); };
+        break;
+      case 'taskAdd':
+        write = (st, nowMs) => { payload.task = publicTask(addCustomTask(st, body.task || {}, nowMs)); };
+        break;
+      case 'taskDelete':
+        write = st => { deleteCustomTask(st, String(body.id || '')); };
+        break;
+      case 'taskDraft': {
+        if (!aiEnabled()) throw new EnglishError(409, 'AI が設定されていないので下書きは作れません。手で入力してください。');
+        const description = String(body.description || '').slice(0, 400);
+        if (description.trim().length < 4) throw new EnglishError(400, '困る場面を一言で入れてください。');
+        payload.draft = await draftTask({ description, scene: ENGLISH_SCENES[body.scene] || '日常' });
+        break;
+      }
+      case 'pairCreate':
+      case 'pairCorrection':
+      case 'pairApprove':
+      case 'pairFinish':
+        payload = await englishPairAction(uid, username, action, body);
+        break;
+      case 'recalc':
+        // 換算表を変えたとき: 保存してある生の指標から履歴を引き直す (measures は指標のまま持っているので、読み直すだけで新しい表になる)
+        write = st => { payload.recalc = replayRatings(st.measures).total; };
+        break;
+      case 'calibration': {
+        if (decoded.admin !== true) throw new EnglishError(403, '管理者だけが使えます。');
+        const snap = await db.collection(ENGLISH_STATE).get();
+        payload.calibration = calibrationReport(snap.docs.map(d => d.data()));
+        res.status(200).json({ status: 'success', ...payload });
+        return;
+      }
+      default:
+        throw new EnglishError(400, '不明な操作です。');
+    }
+    if (action !== 'feedback' && action !== 'roleplay') recordPlayerPlay(username, '英語').catch(() => null);
+    let state;
+    let nowMs = Date.now();
+    if (write) {
+      const r = await runEnglishStep(uid, username, write);
+      state = r.state;
+      nowMs = r.nowMs;
+    } else {
+      state = await readEnglish(uid, username);
+    }
+    if (action === 'finish') await pruneEnglishRecordings(uid, username);
+    res.status(200).json({ status: 'success', ...englishView(state, nowMs, username), ...payload });
+  } catch (error) {
+    if (error instanceof EnglishError) {
+      res.status(error.status).json({ status: 'error', message: error.message });
+      return;
+    }
+    console.error(error);
+    res.status(500).json({ status: 'error', message: `英語の処理に失敗しました: ${error.message}` });
   }
 });

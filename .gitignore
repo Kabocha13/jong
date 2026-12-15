@@ -21,3 +21,7 @@ assets/js/voyage-rules.js
 *serviceAccount*.json
 serviceAccountKey.json
 firebase-debug.log
+
+# Cloud Functions の環境変数 (ANTHROPIC_API_KEY など)。コミットしない
+functions/.env
+functions/.env.*
