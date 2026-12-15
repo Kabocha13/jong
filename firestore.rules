@@ -42,15 +42,8 @@ service cloud.firestore {
       allow write: if request.auth != null;
     }
 
-    match /lotteries/{lotteryId} {
-      allow read: if true;
-      allow write: if request.auth != null;
-    }
-
-    match /gift_codes/{giftCodeId} {
-      allow read: if true;
-      allow write: if request.auth != null;
-    }
+    // 宝くじ (lotteries) とプレゼントコード (gift_codes) は廃止した。
+    // ルールを置かないので、残っているドキュメントは誰も読み書きできない (Cloud Functions と管理用のスクリプトだけが読める)。
 
     match /career_posts/{postId} {
       allow read: if true;

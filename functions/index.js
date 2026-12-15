@@ -151,8 +151,6 @@ const FIREBASE_COLLECTIONS = {
   scores: 'players',
   sports_bets: 'sports_bets',
   speedstorm_records: 'speedstorm_records',
-  lotteries: 'lotteries',
-  gift_codes: 'gift_codes',
   career_posts: 'career_posts'
 };
 // レート制: 毎日「基準との差」の一定割合が基準へ引き戻されるので、
@@ -199,8 +197,6 @@ function toDocId(value) {
 function getItemDocId(key, item, index) {
   if (key === 'scores') return toDocId(item.name || `player_${index}`);
   if (key === 'sports_bets') return toDocId(item.betId ?? item.id ?? `bet_${index}`);
-  if (key === 'lotteries') return toDocId(item.lotteryId ?? item.id ?? `lottery_${index}`);
-  if (key === 'gift_codes') return toDocId(item.code ?? item.name ?? item.id ?? `gift_${index}`);
   if (key === 'career_posts') return toDocId(item.id ?? `career_${index}`);
   if (key === 'speedstorm_records') return toDocId(item.id ?? item.player ?? `speedstorm_${index}`);
   return toDocId(item.id ?? index);
@@ -645,38 +641,22 @@ async function rebuildRateChartQuietly(context) {
 
 /**
  * 人ごとの結果待ちのくじ・賭けの額 (日次レート補正で、レートに足して計算する分)。
- *   宝くじ: 発表前の券は買ったときの代金 (ラグジュアリーは 0.8倍で買っている)。発表後で受け取っていない当たり券は当たりの額
  *   スポーツくじ: 結果が出ていない投票 (isWin が null) の額
  *   カジノ: ブラックジャック・宝探しの結果待ちの賭け (押さえている額)
- * 当たりの額は発表前には数えない (徴収の増え方で当たりがわかってしまうため)
  */
-function pendingStakesByPlayer({ lotteries, sportsBets, statusByPlayer, casinoTables, now }) {
+function pendingStakesByPlayer({ sportsBets, playerNames, casinoTables }) {
   const pending = new Map();
   const add = (name, amount) => {
     const value = Math.max(0, Math.round(Number(amount) || 0));
     if (name && value) pending.set(name, (pending.get(name) || 0) + value);
   };
-  lotteries.forEach(lottery => {
-    const announced = Date.parse(lottery.resultAnnounceDate || '') <= now;
-    (lottery.tickets || []).forEach(ticket => {
-      if (!ticket || ticket.isClaimed) return;
-      const count = Math.max(0, Number(ticket.count) || 0);
-      if (!announced) {
-        const discount = statusByPlayer.get(ticket.player) === 'luxury' ? 0.8 : 1;
-        add(ticket.player, (Number(lottery.ticketPrice) || 0) * count * discount);
-      } else if (ticket.prizeAmount > 0) {
-        add(ticket.player, Number(ticket.prizeAmount) * count);
-      }
-    });
-  });
   sportsBets.forEach(bet => {
     if (bet.status === 'SETTLED') return;
     (bet.wagers || []).forEach(wager => {
       if (wager && wager.isWin === null) add(wager.player, wager.amount);
     });
   });
-  const names = new Set([...statusByPlayer.keys()]);
-  names.forEach(name => add(name, casinoHeld(casinoTables, authUidFromUsername(name))));
+  new Set(playerNames).forEach(name => add(name, casinoHeld(casinoTables, authUidFromUsername(name))));
   return pending;
 }
 
@@ -704,10 +684,9 @@ async function applyDailyRateReversionForToday() {
     const baseline = normalizeRate(settings.rate_baseline ?? RATE_BASELINE_DEFAULT);
     const rate = normalizeReversionRate(settings.rate_reversion_rate);
     const flat = Math.max(0, Math.round(Number(settings.rate_reversion_flat ?? RATE_REVERSION_FLAT_DEFAULT) || 0));
-    const [playersSnapshot, loansSnapshot, lotteriesSnapshot, sportsSnapshot, casinoTables] = await Promise.all([
+    const [playersSnapshot, loansSnapshot, sportsSnapshot, casinoTables] = await Promise.all([
       transaction.get(db.collection('players')),
       transaction.get(db.collection(LOAN_COLLECTION)),
-      transaction.get(db.collection(FIREBASE_COLLECTIONS.lotteries)),
       transaction.get(db.collection(FIREBASE_COLLECTIONS.sports_bets)),
       readCasinoTables(transaction)
     ]);
@@ -715,11 +694,9 @@ async function applyDailyRateReversionForToday() {
     // 結果待ちのくじ・賭け (56.2〜): くじを買ってレートを減らしておけば徴収を逃れられたので、
     // 補正は「レート + 結果待ちの分」で計算し、出た増減をレートに入れる
     const pendingByPlayer = pendingStakesByPlayer({
-      lotteries: lotteriesSnapshot.docs.map(doc => doc.data()),
       sportsBets: sportsSnapshot.docs.map(doc => doc.data()),
-      statusByPlayer: new Map(playersSnapshot.docs.map(doc => [doc.data().name, doc.data().status])),
-      casinoTables,
-      now: Date.parse(nowIso)
+      playerNames: playersSnapshot.docs.map(doc => doc.data().name),
+      casinoTables
     });
     // 借金の利息は補正の直後に別の出来事として残す (グラフで「補正」と「利息」を分けて見せるため)。
     // 同じ時刻だと並び順が定まらないので 1秒だけ後ろにずらす
@@ -1267,17 +1244,9 @@ function formatJstShortDateTime(iso) {
   return date.toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
-/** 新しく作られた宝くじ・スポーツくじを全員に知らせる。失敗しても保存は成功扱い (ログだけ残す) */
+/** 新しく作られたスポーツくじを全員に知らせる。失敗しても保存は成功扱い (ログだけ残す) */
 async function notifyNewEvents(created) {
   const messages = [
-    ...created.lotteries.map(lottery => ({
-      title: `🎟️ 新しい宝くじ「${lottery.name}」`,
-      body: [
-        Number.isFinite(Number(lottery.ticketPrice)) ? `1枚 ${lottery.ticketPrice}` : '',
-        lottery.purchaseDeadline ? `購入締切 ${formatJstShortDateTime(lottery.purchaseDeadline)}` : ''
-      ].filter(Boolean).join(' / ') || 'ホームから購入できます',
-      tag: `lottery-${lottery.lotteryId}`
-    })),
     ...created.sports_bets.map(bet => ({
       title: `🏆 新しいスポーツくじ「${bet.matchName}」`,
       body: bet.deadline ? `締切 ${formatJstShortDateTime(bet.deadline)}` : 'ホームから投票できます',
@@ -1613,7 +1582,7 @@ export const collectDailyPointTax = onSchedule({
 /**
  * クライアントは画面で読み込んだ全データを丸ごと送ってくる。
  * players.score をそのまま書くと、読み込んだあとに入った変化 (カジノの精算、
- * 別の人の宝くじ購入、日次補正など) を古い値で巻き戻してしまうので、
+ * 別の人の送金、日次補正など) を古い値で巻き戻してしまうので、
  * 読み込み時点の値 (_baseScore) との差だけを「今の値」に足す。
  * 増減ログもここで実際の前後の値から作り直し、クライアントの送ってきたログは
  * source / reason / actor / createdAt を借りるだけにする。
@@ -1682,14 +1651,23 @@ export const updateAllData = onRequest({ region: 'asia-northeast1' }, async (req
     }
 
     const data = body.data || {};
+    // 宝くじ・プレゼントコード・ログインボーナスを廃止する前の画面 (開いたままのタブ) は、送る全データに
+    // lotteries と gift_codes を必ず入れてくる (以前の common.js の createEmptyData にあったため)。
+    // そうした古い画面からの保存は受け付けない。受け付けると、宝くじの代金だけ引かれて券が残らない・
+    // 使い切ったプレゼントコードが何度でも使える・ログインボーナスが受け取れ続ける、になるため
+    if (Object.hasOwn(data, 'lotteries') || Object.hasOwn(data, 'gift_codes')) {
+      res.status(409).json({ status: 'error', message: '画面が古いままです。ページを再読み込みしてから、もう一度操作してください。' });
+      return;
+    }
     const pointHistoryEntries = Array.isArray(body.pointHistoryEntries) ? body.pointHistoryEntries : [];
     const actor = decoded.username || decoded.uid;
     const nowIso = new Date().toISOString();
 
-    // 新しく作られた宝くじ・スポーツくじ (保存が終わったら全員に通知する)
-    let created = { lotteries: [], sports_bets: [] };
+    // 新しく作られたスポーツくじ (保存が終わったら全員に通知する)。
+    // 廃止した宝くじ (lotteries)・プレゼントコード (gift_codes) は FIREBASE_COLLECTIONS に無いので、ここでは読み書きしない
+    let created = { sports_bets: [] };
     const historyCount = await db.runTransaction(async transaction => {
-      created = { lotteries: [], sports_bets: [] };
+      created = { sports_bets: [] };
       const snapshots = new Map();
       for (const [key, collectionName] of Object.entries(FIREBASE_COLLECTIONS)) {
         snapshots.set(key, await transaction.get(db.collection(collectionName)));

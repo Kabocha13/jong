@@ -60,9 +60,7 @@
             </div>
 
             <nav class="mypage-quick-nav" aria-label="マイページ内メニュー">
-                <a href="#pro-bonus-tool">ボーナス</a>
                 <a href="#loan-section">借入</a>
-                <a href="#lottery-section">宝くじ</a>
                 <a href="#sports-wager-section">スポーツ</a>
                 <a href="#transfer-section">送金</a>
             </nav>
@@ -90,16 +88,6 @@
                     <div class="roadmap-item" data-roadmap-month="2027-06"><time>4年6月</time><strong>選考解禁</strong><span>内定率9割</span></div>
                 </div>
             </div>
-
-            <details id="pro-bonus-tool" class="tool-box mypage-accordion hidden" open>
-                <summary><span>⭐ ログインボーナス</span></summary>
-                <p class="instruction" id="pro-bonus-instruction">特典ロード中...</p>
-                <p id="pro-bonus-probability" class="text-small"></p>
-                <button type="button" id="pro-bonus-button" class="action-button w-auto btn-green">
-                    ボーナスを受け取る
-                </button>
-                <p id="pro-bonus-message" class="hidden"></p>
-            </details>
 
             <details class="tool-box mypage-accordion" id="loan-section">
                 <summary><span>🏦 レートの貸し出し</span></summary>
@@ -170,47 +158,6 @@
                 <p id="loan-message" class="hidden" aria-live="polite"></p>
             </details>
 
-            <details class="tool-box mypage-accordion" id="lottery-section">
-                <summary><span>🎟️ 宝くじ</span></summary>
-                <h3>宝くじ購入</h3>
-                <form id="lottery-purchase-form">
-                    <div class="form-group">
-                        <label for="lottery-select">開催中の宝くじ:</label>
-                        <select id="lottery-select" required><option value="" disabled selected>ロード中...</option></select>
-                    </div>
-                    <div class="form-group flex gap-10 items-end">
-                        <div class="flex-1">
-                            <label for="lottery-ticket-count">購入枚数:</label>
-                            <input type="number" id="lottery-ticket-count" min="1" value="1" required inputmode="numeric">
-                        </div>
-                        <div style="flex: 0 0 140px;">
-                            <strong id="lottery-total-price" class="text-small" style="color: var(--color-primary);">合計: -</strong>
-                        </div>
-                    </div>
-                    <button type="submit" class="action-button">宝くじを購入する</button>
-                </form>
-                <p id="lottery-purchase-message" class="hidden"></p>
-
-                <h3 class="mt-20">宝くじ結果発表</h3>
-                <div id="lottery-results-container">
-                    <div class="loading-placeholder" role="status" aria-label="結果をロード中">
-                        <div class="skeleton skeleton-row"></div>
-                    </div>
-                </div>
-            </details>
-            
-            <details class="tool-box mypage-accordion" id="gift-code-section">
-                <summary><span>🎁 プレゼントコード</span></summary>
-                <form id="apply-gift-code-form">
-                    <div class="form-group">
-                        <label for="gift-code-input">プレゼントコード:</label>
-                        <input type="text" id="gift-code-input" required placeholder="コードを入力" autocomplete="off" autocapitalize="off" spellcheck="false">
-                    </div>
-                    <button type="submit" class="action-button w-auto btn-gold">コードを適用</button>
-                </form>
-                <p id="apply-gift-code-message" class="hidden"></p>
-            </details>
-            
             <details class="tool-box mypage-accordion" id="sports-wager-section">
                 <summary><span>💰 スポーツくじ購入</span></summary>
                 <div id="wager-history-container" class="mb-20">

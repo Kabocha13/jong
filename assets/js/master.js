@@ -41,15 +41,6 @@ const ATTENDANCE_ACCESS_MESSAGE = document.getElementById('attendance-access-mes
 const ATTENDANCE_MIN_RATE_FORM = document.getElementById('attendance-min-rate-form');
 const ATTENDANCE_MIN_RATE_INPUT = document.getElementById('attendance-min-rate');
 
-// ★★★ 新規追加: 宝くじ機能 ★★★
-const CREATE_LOTTERY_FORM = document.getElementById('create-lottery-form');
-const CREATE_LOTTERY_MESSAGE = document.getElementById('create-lottery-message');
-
-// ★★★ 新規追加要素: プレゼントコード発行 ★★★
-const CREATE_GIFT_CODE_FORM = document.getElementById('create-gift-code-form');
-const CREATE_GIFT_CODE_MESSAGE = document.getElementById('create-gift-code-message');
-// ★★★ 新規追加ここまで ★★★
-
 
 // --- 定数：麻雀レートのルール ---
 // レート変動 = { (最終得点 - 原点) / 1000 + ウマ + (卓平均レート - 自分のレート) / 40 } × 1.75
@@ -167,7 +158,6 @@ async function attemptMasterLogin(username, password, isAuto = false) {
         loadTransferPlayerLists();
         initializeSportsMasterTools();
         loadMahjongForm();
-        initializeLotteryForm();
         loadAttendanceAccessStatus();
         loadMemberStatusList();
         loadPlayerActivityList();
@@ -430,7 +420,7 @@ if (MAHJONG_FORM) {
     
         try {
             const currentData = await fetchAllData();
-            // pass/pro/status/lastBonusTimeフィールドを保持するために、scores全体をマップとして処理
+            // pass/pro/statusフィールドを保持するために、scores全体をマップとして処理
             let currentScoresMap = new Map(currentData.scores.map(p => [p.name, p])); 
             
             results.sort((a, b) => b.score - a.score);
@@ -478,7 +468,7 @@ if (MAHJONG_FORM) {
 
                 const currentPlayer = currentScoresMap.get(result.name);
                 if (currentPlayer) {
-                    // pass/status/lastBonusTimeフィールドを保持したままレートを更新
+                    // pass/statusフィールドを保持したままレートを更新
                     currentScoresMap.set(result.name, {
                         ...currentPlayer,
                         score: normalizeRate(seatRates[i] + rateChange)
@@ -491,11 +481,9 @@ if (MAHJONG_FORM) {
             
     
             const newData = {
-                scores: newScores, // pass/pro/status/lastBonusTimeフィールドを保持したscores
+                scores: newScores, // pass/pro/statusフィールドを保持したscores
                 sports_bets: currentData.sports_bets || [],
                 speedstorm_records: currentData.speedstorm_records || [],
-                lotteries: currentData.lotteries || [], // ★ 宝くじデータを保持
-                gift_codes: currentData.gift_codes || [], // ★ 新規追加: gift_codes
                 // 増減ログ (point_history) に何の対局だったかを残す
                 rate_history_meta: {
                     source: 'mahjong',
@@ -614,7 +602,7 @@ if (TRANSFER_FORM) {
     
         try {
             const currentData = await fetchAllData();
-            // pass/pro/status/lastBonusTimeフィールドを保持するために、scores全体をマップとして処理
+            // pass/pro/statusフィールドを保持するために、scores全体をマップとして処理
             let currentScoresMap = new Map(currentData.scores.map(p => [p.name, p]));
             
             const senderPlayer = currentScoresMap.get(sender);
@@ -629,7 +617,7 @@ if (TRANSFER_FORM) {
             const senderScore = senderPlayer.score || 0;
     
             // 送信元スコアを更新
-            // ★ status/lastBonusTimeを保持
+            // ★ statusを保持
             currentScoresMap.set(sender, { 
                 ...senderPlayer, 
                 score: normalizeRate(senderScore - amount) 
@@ -638,7 +626,7 @@ if (TRANSFER_FORM) {
             // 受信先スコアを更新（存在しない場合は初期化）
             if (receiverPlayer) {
                 const receiverScore = receiverPlayer.score || 0;
-                // ★ status/lastBonusTimeを保持
+                // ★ statusを保持
                 currentScoresMap.set(receiver, { 
                     ...receiverPlayer, 
                     score: normalizeRate(receiverScore + amount) 
@@ -652,15 +640,12 @@ if (TRANSFER_FORM) {
     
             // 削除: 履歴エントリーの生成と追加を削除
     
-            const newScores = Array.from(currentScoresMap.values()); // pass/pro/status/lastBonusTimeフィールドを保持したscores
+            const newScores = Array.from(currentScoresMap.values()); // pass/pro/statusフィールドを保持したscores
             
-            // ★★★ 修正: lotteries, gift_codes フィールドを保持 ★★★
             const newData = {
                 scores: newScores,
                 sports_bets: currentData.sports_bets, 
-                speedstorm_records: currentData.speedstorm_records || [],
-                lotteries: currentData.lotteries || [], // ★ 宝くじデータを保持
-                gift_codes: currentData.gift_codes || [] // ★ 新規追加: gift_codes
+                speedstorm_records: currentData.speedstorm_records || []
             };
     
             const response = await updateAllData(newData);
@@ -751,13 +736,10 @@ if (CREATE_BET_FORM) {
             allBets.push(newBet);
             currentData.sports_bets = allBets;
             
-            // ★★★ 修正: lotteries, gift_codes フィールドを保持 ★★★
             const newData = {
                 scores: currentData.scores,
                 sports_bets: currentData.sports_bets,
-                speedstorm_records: currentData.speedstorm_records || [],
-                lotteries: currentData.lotteries || [], // ★ 宝くじデータを保持
-                gift_codes: currentData.gift_codes || [] // ★ 新規追加: gift_codes
+                speedstorm_records: currentData.speedstorm_records || []
             };
     
             const response = await updateAllData(newData);
@@ -803,13 +785,10 @@ async function handleCloseBet(e) {
             bet.status = 'CLOSED';
             currentData.sports_bets = allBets;
             
-            // ★★★ 修正: lotteries, gift_codes フィールドを保持 ★★★
             const newData = {
                 scores: currentData.scores,
                 sports_bets: currentData.sports_bets,
-                speedstorm_records: currentData.speedstorm_records || [],
-                lotteries: currentData.lotteries || [], // ★ 宝くじデータを保持
-                gift_codes: currentData.gift_codes || [] // ★ 新規追加: gift_codes
+                speedstorm_records: currentData.speedstorm_records || []
             };
             
             const response = await updateAllData(newData);
@@ -1049,7 +1028,7 @@ async function handleSettleWagers(e) {
         
         let updatedWagersCount = 0;
         
-        // pass/pro/status/lastBonusTimeフィールドを保持するために、scores全体をマップとして処理
+        // pass/pro/statusフィールドを保持するために、scores全体をマップとして処理
         let currentScoresMap = new Map(currentData.scores.map(p => [p.name, p]));
         
         // フォームから結果データを収集し、元のwagers配列に反映させる
@@ -1106,7 +1085,7 @@ async function handleSettleWagers(e) {
 
             if (currentPlayer) {
                 const currentScore = currentPlayer.score || 0;
-                // pass/status/lastBonusTimeフィールドを保持したままscoreを更新
+                // pass/statusフィールドを保持したままscoreを更新
                 currentScoresMap.set(player, { 
                     ...currentPlayer, 
                     score: normalizeRate(currentScore + rateChange) 
@@ -1135,15 +1114,12 @@ async function handleSettleWagers(e) {
         bet.wagers = originalWagers;
         allBets[betIndex] = bet;
         currentData.sports_bets = allBets;
-        currentData.scores = Array.from(currentScoresMap.values()); // pass/pro/status/lastBonusTimeフィールドを保持したscores
+        currentData.scores = Array.from(currentScoresMap.values()); // pass/pro/statusフィールドを保持したscores
         
-        // ★★★ 修正: lotteries, gift_codes フィールドを保持 ★★★
         const newData = {
             scores: currentData.scores,
             sports_bets: currentData.sports_bets,
-            speedstorm_records: currentData.speedstorm_records || [],
-            lotteries: currentData.lotteries || [], // ★ 宝くじデータを保持
-            gift_codes: currentData.gift_codes || [] // ★ 新規追加: gift_codes
+            speedstorm_records: currentData.speedstorm_records || []
         };
         
         const response = await updateAllData(newData);
@@ -1198,13 +1174,10 @@ async function handleFinalizeBet(e) {
         bet.status = 'SETTLED';
         currentData.sports_bets = allBets;
         
-        // ★★★ 修正: lotteries, gift_codes フィールドを保持 ★★★
         const newData = {
             scores: currentData.scores,
             sports_bets: currentData.sports_bets,
-            speedstorm_records: currentData.speedstorm_records || [],
-            lotteries: currentData.lotteries || [], // ★ 宝くじデータを保持
-            gift_codes: currentData.gift_codes || [] // ★ 新規追加: gift_codes
+            speedstorm_records: currentData.speedstorm_records || []
         };
         
         const response = await updateAllData(newData);
@@ -1239,7 +1212,7 @@ if (document.getElementById('adjustment-form')) {
     
         try {
             const currentData = await fetchAllData();
-            // pass/pro/status/lastBonusTimeフィールドを保持するために、scores全体をマップとして処理
+            // pass/pro/statusフィールドを保持するために、scores全体をマップとして処理
             let currentScoresMap = new Map(currentData.scores.map(p => [p.name, p]));
             
             const player = currentScoresMap.get(targetPlayerName);
@@ -1251,7 +1224,7 @@ if (document.getElementById('adjustment-form')) {
             
             const newScore = player.score + adjustAmount;
             
-            // pass/status/lastBonusTimeフィールドを保持したままscoreを更新
+            // pass/statusフィールドを保持したままscoreを更新
             currentScoresMap.set(targetPlayerName, { 
                 ...player, 
                 score: normalizeRate(newScore) 
@@ -1259,15 +1232,12 @@ if (document.getElementById('adjustment-form')) {
             
             // 削除: 履歴エントリーの生成と追加を削除
     
-            const newScores = Array.from(currentScoresMap.values()); // pass/pro/status/lastBonusTimeフィールドを保持したscores
+            const newScores = Array.from(currentScoresMap.values()); // pass/pro/statusフィールドを保持したscores
     
-            // ★★★ 修正: lotteries, gift_codes フィールドを保持 ★★★
             const newData = {
                 scores: newScores,
                 sports_bets: currentData.sports_bets,
-                speedstorm_records: currentData.speedstorm_records || [],
-                lotteries: currentData.lotteries || [], // ★ 宝くじデータを保持
-                gift_codes: currentData.gift_codes || [] // ★ 新規追加: gift_codes
+                speedstorm_records: currentData.speedstorm_records || []
             };
     
             const response = await updateAllData(newData);
@@ -1820,238 +1790,6 @@ if (LOAN_SETTINGS_FORM) {
         } catch (error) {
             console.error(error);
             showMessage(LOAN_SETTINGS_MESSAGE, `❌ 保存エラー: ${error.message}`, 'error');
-        } finally {
-            submitButton.disabled = false;
-        }
-    });
-}
-
-// -----------------------------------------------------------------
-// ★★★ 新規追加: プレゼントコード発行機能 ★★★
-// -----------------------------------------------------------------
-
-if (CREATE_GIFT_CODE_FORM) {
-    CREATE_GIFT_CODE_FORM.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const messageEl = CREATE_GIFT_CODE_MESSAGE;
-        const submitButton = CREATE_GIFT_CODE_FORM.querySelector('button[type="submit"]');
-
-        const codeName = document.getElementById('gift-code-name').value.trim().toUpperCase();
-        const points = parseFloat(document.getElementById('gift-code-amount').value);
-        const maxUses = parseInt(document.getElementById('gift-code-max-uses').value, 10);
-
-        if (!codeName || isNaN(points) || isNaN(maxUses) || maxUses < 0) {
-            showMessage(messageEl, '❌ エラー: コード名、レート、全利用合計回数をすべて正しく入力してください。', 'error');
-            return;
-        }
-
-        submitButton.disabled = true;
-        showMessage(messageEl, 'プレゼントコードを作成中...', 'info');
-
-        try {
-            const currentData = await fetchAllData();
-            let allGiftCodes = currentData.gift_codes || [];
-            
-            // 既存コードとの重複チェック
-            const existingCode = allGiftCodes.find(c => c.code === codeName);
-            if (existingCode) {
-                showMessage(messageEl, `❌ エラー: コード名「${codeName}」は既に存在します。`, 'error');
-                return;
-            }
-
-            const newGiftCode = {
-                code: codeName,
-                points: Math.round(points), // レートは整数で扱う
-                maxUses: maxUses,
-                currentUses: 0,
-                // usedBy: [], <- ログは残さないため削除
-                createdAt: new Date().toISOString()
-            };
-
-            allGiftCodes.push(newGiftCode);
-            currentData.gift_codes = allGiftCodes;
-            
-            // 全データを更新
-            // fetchAllData() の返却値を信じ、すべてのトップレベルフィールドを明示的に指定します。
-            
-            const response = await updateAllData({
-                scores: currentData.scores,
-                sports_bets: currentData.sports_bets || [],
-                speedstorm_records: currentData.speedstorm_records || [],
-                lotteries: currentData.lotteries || [],
-                gift_codes: currentData.gift_codes || [],
-            });
-
-            if (response.status === 'success') {
-                showMessage(messageEl, `✅ コード「${codeName}」を発行しました (レート ${newGiftCode.points}、合計${maxUses === 0 ? '無制限' : maxUses}回)。`, 'success');
-                CREATE_GIFT_CODE_FORM.reset();
-                document.getElementById('gift-code-max-uses').value = 1; // フォームリセット後にデフォルト値に戻す
-            } else {
-                showMessage(messageEl, `❌ 発行エラー: ${response.message}`, 'error');
-            }
-
-        } catch (error) {
-            console.error("プレゼントコード発行中にエラー:", error);
-            showMessage(messageEl, `❌ サーバーエラー: ${error.message}`, 'error');
-        } finally {
-            submitButton.disabled = false;
-        }
-    });
-}
-
-
-// -----------------------------------------------------------------
-// ★★★ 新規追加: 宝くじ開催機能 ★★★
-// -----------------------------------------------------------------
-
-/**
- * 宝くじフォームの初期化 (日付入力のデフォルト値設定)
- */
-function initializeLotteryForm() {
-    if (!CREATE_LOTTERY_FORM) return;
-    
-    // デフォルト: 購入締切を3日後、結果発表を4日後に設定
-    const now = new Date();
-    const purchaseDeadline = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
-    const resultAnnounceDate = new Date(now.getTime() + 4 * 24 * 60 * 60 * 1000);
-
-    // タイムゾーンを考慮して YYYY-MM-DDTHH:MM 形式に変換
-    // ブラウザの toISOString() は UTC になるため、setTimezoneOffset() を使用して調整し、
-    // YYYY-MM-DDTHH:MM 形式でローカルタイムとして値を設定する
-    // JavaScriptの Dateオブジェクト操作は複雑なため、ここは簡易的なtoDateString() + toTimeString()で取得できる
-    // 形式に合うよう、ISO文字列の先頭16文字を使用
-    
-    // date.toISOString().slice(0, 16) はUTCベースの文字列を生成するため、ユーザーのローカル時間に変換する
-    
-    const formatLocal = (date) => {
-        const year = date.getFullYear();
-        const month = String(date.getMonth() + 1).padStart(2, '0');
-        const day = String(date.getDate()).padStart(2, '0');
-        const hours = String(date.getHours()).padStart(2, '0');
-        const minutes = String(date.getMinutes()).padStart(2, '0');
-        return `${year}-${month}-${day}T${hours}:${minutes}`;
-    };
-
-    document.getElementById('lottery-purchase-deadline').value = formatLocal(purchaseDeadline);
-    document.getElementById('lottery-result-announce').value = formatLocal(resultAnnounceDate);
-}
-
-/**
- * 宝くじ開催フォームの送信イベント
- */
-if (CREATE_LOTTERY_FORM) {
-    CREATE_LOTTERY_FORM.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const messageEl = CREATE_LOTTERY_MESSAGE;
-        const submitButton = CREATE_LOTTERY_FORM.querySelector('button[type="submit"]');
-
-        const lotteryName = document.getElementById('lottery-name').value.trim();
-        const ticketPrice = Math.round(parseFloat(document.getElementById('lottery-ticket-price').value));
-        const purchaseDeadline = document.getElementById('lottery-purchase-deadline').value;
-        const resultAnnounceDate = document.getElementById('lottery-result-announce').value;
-
-        if (!lotteryName || !Number.isFinite(ticketPrice) || ticketPrice <= 0 || !purchaseDeadline || !resultAnnounceDate) {
-            showMessage(messageEl, '❌ エラー: 基本情報 (名前, 価格, 期限, 発表日) をすべて正しく入力してください。', 'error');
-            return;
-        }
-        
-        const purchaseDeadlineDate = new Date(purchaseDeadline);
-        const resultAnnounceDateDate = new Date(resultAnnounceDate);
-
-        if (purchaseDeadlineDate <= new Date() || resultAnnounceDateDate <= purchaseDeadlineDate) {
-            showMessage(messageEl, '❌ エラー: 購入期限は現在より後、発表日は購入期限より後に設定してください。', 'error');
-            return;
-        }
-
-        // 当選確率と金額の収集
-        const prizes = [];
-        let totalProbability = 0;
-        let validPrizes = 0;
-
-        for (let i = 1; i <= 5; i++) {
-            const amount = Math.round(parseFloat(document.getElementById(`lottery-prize-amount-${i}`).value));
-            const probPercent = parseFloat(document.getElementById(`lottery-prize-prob-${i}`).value);
-
-            if (Number.isFinite(amount) && amount > 0 && !isNaN(probPercent) && probPercent > 0) {
-                const probability = probPercent / 100.0; // 1% -> 0.01
-                prizes.push({
-                    rank: i,
-                    amount: amount,
-                    probability: probability
-                });
-                totalProbability += probability;
-                validPrizes++;
-            }
-        }
-
-        if (validPrizes === 0) {
-            showMessage(messageEl, '❌ エラー: 少なくとも1つの有効な当選（金額と確率）を設定してください。', 'error');
-            return;
-        }
-
-        if (totalProbability > 1.0) {
-            showMessage(messageEl, `❌ エラー: 当選確率の合計が ${totalProbability * 100}% となり、100% を超えています。`, 'error');
-            return;
-        }
-
-        // 当選確率順（高確率＝低ランク）ではなく、ランク順（1等から）にソート
-        prizes.sort((a, b) => a.rank - b.rank); 
-
-        submitButton.disabled = true;
-        showMessage(messageEl, '宝くじを作成中...', 'info');
-
-        try {
-            const currentData = await fetchAllData();
-            let allLotteries = currentData.lotteries || [];
-            
-            // ★★★ 修正: 3件以上の記録がある場合、最も古い記録を削除 ★★★
-            // lotteryIdが最小（最も古い）のものを削除
-            if (allLotteries.length >= 3) {
-                // lotteryIdで昇順ソート
-                allLotteries.sort((a, b) => a.lotteryId - b.lotteryId);
-                // 最初の要素（最も古い記録）を削除
-                const removedLottery = allLotteries.shift();
-                console.log(`[メンテナンス] 宝くじ ID:${removedLottery.lotteryId}「${removedLottery.name}」を削除しました。`);
-            }
-            
-            const newLotteryId = allLotteries.length > 0 ? Math.max(...allLotteries.map(l => l.lotteryId)) + 1 : 1;
-
-            const newLottery = {
-                lotteryId: newLotteryId,
-                name: lotteryName,
-                ticketPrice: ticketPrice,
-                purchaseDeadline: purchaseDeadlineDate.toISOString(),
-                resultAnnounceDate: resultAnnounceDateDate.toISOString(),
-                status: 'OPEN', // OPEN, CLOSED, FINISHED
-                prizes: prizes,
-                tickets: []
-            };
-
-            currentData.lotteries.push(newLottery);
-            
-            // 全データを更新
-            // ★★★ 修正: gift_codes フィールドを保持 ★★★
-            const newData = {
-                scores: currentData.scores,
-                sports_bets: currentData.sports_bets,
-                speedstorm_records: currentData.speedstorm_records || [],
-                lotteries: currentData.lotteries,
-                gift_codes: currentData.gift_codes || [] // ★ 新規追加: gift_codes
-            };
-
-            const response = await updateAllData(newData);
-
-            if (response.status === 'success') {
-                showMessage(messageEl, `✅ 宝くじ「${lotteryName}」を作成しました (ID: ${newLotteryId})${describeEventNotifications(response.notifications)}`, 'success');
-                CREATE_LOTTERY_FORM.reset();
-                initializeLotteryForm(); // 日付をリセット
-            } else {
-                showMessage(messageEl, `❌ 作成エラー: ${response.message}`, 'error');
-            }
-
-        } catch (error) {
-            console.error("宝くじ作成中にエラー:", error);
-            showMessage(messageEl, `❌ サーバーエラー: ${error.message}`, 'error');
         } finally {
             submitButton.disabled = false;
         }

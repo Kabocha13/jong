@@ -143,34 +143,6 @@
     to   { opacity: 1; transform: translateY(0); }
 }
 
-@keyframes float-up-fade {
-    0%   { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
-    60%  { opacity: 1; transform: translateX(-50%) translateY(-45px) scale(1.15); }
-    100% { opacity: 0; transform: translateX(-50%) translateY(-75px) scale(0.9); }
-}
-
-@keyframes bonus-success-flash {
-    0%   { box-shadow: 0 0 0 rgba(47, 125, 82, 0); }
-    25%  { box-shadow: 0 0 40px rgba(47, 125, 82, 0.7); background-color: rgba(47, 125, 82, 0.12); }
-    100% { box-shadow: 0 0 0 rgba(47, 125, 82, 0); }
-}
-
-@keyframes bonus-penalty-shake {
-    0%, 100% { transform: translateX(0); }
-    15%      { transform: translateX(-9px); }
-    30%      { transform: translateX(9px); }
-    45%      { transform: translateX(-6px); }
-    60%      { transform: translateX(6px); }
-    75%      { transform: translateX(-3px); }
-    90%      { transform: translateX(3px); }
-}
-
-@keyframes bonus-penalty-flash {
-    0%   { box-shadow: 0 0 0 rgba(191, 59, 49, 0); }
-    20%  { box-shadow: 0 0 50px rgba(191, 59, 49, 0.8); background-color: rgba(191, 59, 49, 0.15); }
-    100% { box-shadow: 0 0 0 rgba(191, 59, 49, 0); }
-}
-
 /* ------------------------------------------------------------
    3. ベース — 夜の港と洞窟
    ------------------------------------------------------------ */
@@ -967,8 +939,7 @@ button[aria-busy="true"] { cursor: progress; }
 }
 
 .bet-tile,
-.bet-card,
-.lottery-tile {
+.bet-card {
     padding: 14px;
     color: var(--ink);
     background:
@@ -1058,7 +1029,6 @@ button[aria-busy="true"] { cursor: progress; }
 .close-bet,
 .finalize-bet { margin-top: 10px; }
 
-.lottery-prize-table,
 .career-table,
 .manaba-assignment-table {
     width: 100%;
@@ -1066,7 +1036,6 @@ button[aria-busy="true"] { cursor: progress; }
     font-size: 0.82em;
 }
 
-.lottery-prize-table th,
 .career-table th,
 .manaba-assignment-table th {
     padding: 7px 8px;
@@ -1077,15 +1046,12 @@ button[aria-busy="true"] { cursor: progress; }
     font-weight: 700;
 }
 
-.lottery-prize-table td,
 .career-table td,
 .manaba-assignment-table td {
     padding: 7px 8px;
     border-bottom: 1px solid rgba(201, 146, 47, 0.3);
     overflow-wrap: anywhere;
 }
-
-.lottery-prize-table tr:last-child td { background: rgba(155, 35, 33, 0.1); }
 
 .career-table tr:hover td { background: rgba(255, 182, 72, 0.14); }
 
@@ -1207,36 +1173,6 @@ html.auth-pending #auth-section { visibility: hidden; }
     gap: 8px;
     margin-left: auto;
 }
-
-/* ボーナスは更新の隣。更新と同じ小札だが、ランタンの金で一段明るく */
-.deck-bar-bonus {
-    width: auto;
-    min-width: 0;
-    min-height: 34px;
-    margin: 0;
-    padding: 6px 16px;
-    font-size: 0.74em;
-    /* 「ログボ ペナ100%」まで入るよう字間は詰め、桁が増えても幅が跳ねないようにする */
-    letter-spacing: 0.06em;
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-    color: var(--lantern-soft);
-    background: rgba(74, 45, 12, 0.42);
-    border: 1px solid var(--brass);
-    border-radius: 999px;
-    box-shadow: none;
-}
-
-.deck-bar-bonus:hover {
-    filter: none;
-    color: var(--parchment);
-    background: rgba(96, 60, 16, 0.56);
-    box-shadow: 0 0 12px var(--lantern-glow);
-    transform: none;
-}
-
-.deck-bar-bonus:disabled { opacity: 0.45; }
-.deck-bar-bonus[hidden] { display: none; }
 
 .attendance-button {
     display: inline-block;
@@ -1500,24 +1436,6 @@ html.auth-pending #auth-section { visibility: hidden; }
 .skeleton-text { height: 14px; width: 62%; }
 
 .ranking-panel .skeleton { background: rgba(255, 255, 255, 0.16); }
-
-/* ボーナス演出 */
-#pro-bonus-tool { position: relative; }
-.bonus-animate-success { animation: bonus-success-flash 0.9s ease-out; }
-.bonus-animate-penalty { animation: bonus-penalty-shake 0.5s ease-out, bonus-penalty-flash 0.9s ease-out; }
-
-.bonus-float-text {
-    position: absolute;
-    top: 40%;
-    left: 50%;
-    z-index: 100;
-    font-family: var(--font-display);
-    font-size: 1.5em;
-    font-weight: 400;
-    white-space: nowrap;
-    pointer-events: none;
-    animation: float-up-fade 1.3s ease-out forwards;
-}
 
 /* ------------------------------------------------------------
    17. フッターナビ — 鉄具の吊り看板
@@ -6190,8 +6108,7 @@ button.loan-quick-button:disabled { opacity: 0.4; }
 @media (min-width: 720px) {
     :root { --gutter: 24px; }
 
-    .home-campus-grid,
-    .home-events-section { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .home-campus-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
     .bet-grid { grid-template-columns: repeat(auto-fit, minmax(258px, 1fr)); }
     .management-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
