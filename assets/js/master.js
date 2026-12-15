@@ -2235,7 +2235,7 @@ async function loadMemberStatusList() {
         MEMBER_STATUS_LIST.innerHTML = players.map(player => {
             const name = escapeAdminText(player.name);
             const current = player.status || 'none';
-            // 永久Pro会員 (57.5〜。購入で買った人・トークンを持つ人) は一般に戻せない (サーバーも Pro のままにする)。
+            // 永久Pro会員 (57.5〜。購入で買った人 (購入は 63.x で廃止。買った人はそのまま)・トークンを持つ人) は一般に戻せない (サーバーも Pro のままにする)。
             // 永久ラグジュアリー会員 (59.6〜。トークンを3つ以上持つ人) はラグジュアリーから下げられない
             const forever = player.proForever === true;
             const luxForever = player.luxForever === true;

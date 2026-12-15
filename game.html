@@ -39,7 +39,7 @@
             <a href="mypage.html" class="action-button">マイページでログイン</a>
         </section>
 
-        <nav class="casino-back hidden" data-view="blackjack slot gappori nariagari voyage underground wanted shop hl bingo" aria-label="ゲームの切り替え">
+        <nav class="casino-back hidden" data-view="blackjack slot gappori nariagari voyage underground wanted hl bingo" aria-label="ゲームの切り替え">
             <a href="#">ゲーム一覧へ</a>
         </nav>
 
@@ -193,22 +193,6 @@
                     </span>
                     <span class="game-tile-badge hidden"></span>
                 </a>
-                <!-- 購入 (57.5〜)。レートをゲームで使える道具に交換する (#shop。中身は game-shop.js) -->
-                <a class="game-tile" href="#shop" data-game="shop">
-                    <span class="game-tile-art is-shop" aria-hidden="true">
-                        <span class="shop-tile-sign">SHOP</span>
-                        <span class="shop-tile-goods">
-                            <img src="assets/img/gappori/stamp.svg" alt="">
-                            <span class="shop-tile-star">⭐</span>
-                        </span>
-                    </span>
-                    <span class="game-tile-body">
-                        <span class="game-tile-name">購入</span>
-                        <span class="game-tile-sub">Shop</span>
-                        <span class="game-tile-desc">レートを道具に交換。チュン・スタンプ・スロット天井到達・永久Pro会員</span>
-                    </span>
-                    <span class="game-tile-badge hidden"></span>
-                </a>
             </div>
         </section>
 
@@ -262,15 +246,6 @@
                 <p class="hl-start-note" id="hl-start-note"></p>
                 <ol class="hl-history" id="hl-history" aria-label="出たカード"></ol>
             </div>
-        </section>
-
-        <!-- 購入 (57.5〜)。品物のカードは game-shop.js が描く -->
-        <section id="shop-view" class="info-box shop-view hidden" data-view="shop" aria-labelledby="shop-title">
-            <h2 id="shop-title" class="icon-title">購入</h2>
-            <p class="shop-rate">現在のレート <strong id="shop-score"></strong> <small id="shop-held"></small></p>
-            <p class="info-text">いまのレートを、ゲームで使える道具に交換します。代金はその場でレートから引かれます (戻せません)。</p>
-            <p id="shop-message" class="hidden" aria-live="polite"></p>
-            <div class="shop-items" id="shop-items"></div>
         </section>
 
         <!-- 財布。どのゲームでも共通 (55.0 で持ち込み・精算を無くした。使えるレート = レート − 結果待ちの賭け) -->
@@ -712,7 +687,7 @@
                 <li data-rules="gappori">3球目のあと、券ごとに「お宝ゲット」が来ることがある (2個 2.5%・3個 5%・4個 7.5%・5個 15%)。その券でまだ足りないお宝を1つ選ぶと「1球入ったこと」になる (その券だけ)。</li>
                 <li data-rules="gappori">「本日のおすすめ」は回ごとに 5・4・3・2個の予想が1つずつ選ばれ、倍率がふだんの約1.1倍になる (券を買う欄の上。押すとその予想を選ぶ)。</li>
                 <li data-rules="gappori">「ドクロ旗」は盤面には無く、単品でだけ賭けられる (いつでも選べる。1口 5,000)。船長チャンスの JP ルーレットでドクロ旗に止まったら当たりで、倍率はそのとき ×50〜×99 を抽選する (その回のドクロ旗の券はみな同じ倍率)。</li>
-                <li data-rules="gappori">JP ルーレットのスタンプに止まると、その回に券を買った全員のスタンプカードに1つ押される。5つ貯まると「チュン」を1回使える (カードは 0 から)。チュンは予想の1つとして選べ (チュンも1個に数えて5個の予想でだけ。4個以下の予想には使えない)、どのお宝の球でもよい札で、ほかのお宝がそろって余った球があれば、そのお宝のうち倍率がいちばん高いものに化けて当たり。1回の抽選で1枚の券に1つまで。値段は個数どおりで、何口でも買える (お宝ゲットは来ない。理想の賭け方には入らない)。チュンとスタンプはゲーム一覧の「購入」でも買える。</li>
+                <li data-rules="gappori">JP ルーレットのスタンプに止まると、その回に券を買った全員のスタンプカードに1つ押される。5つ貯まると「チュン」を1回使える (カードは 0 から)。チュンは予想の1つとして選べ (チュンも1個に数えて5個の予想でだけ。4個以下の予想には使えない)、どのお宝の球でもよい札で、ほかのお宝がそろって余った球があれば、そのお宝のうち倍率がいちばん高いものに化けて当たり。1回の抽選で1枚の券に1つまで。値段は個数どおりで、何口でも買える (お宝ゲットは来ない。理想の賭け方には入らない)。</li>
                 <li data-rules="gappori">受付中で、その回にまだ誰も券を買っていなければ「盤面をリセット」で新しい盤面にできる (みんなの盤面が変わる)。1人1回までで、宝探しの券を買うとまた使える。</li>
                 <li data-rules="gappori">券を買ったら「すぐ始める」で受付の30秒を飛ばせる (その回に券を買った人が全員押したら始まる)。</li>
                 <li data-rules="gappori">船長マスに球が入ると「船長チャンス」。5球のあと、盤面が JP ルーレット (JP・お宝ゲット・ドクロ旗・JP 2倍・JP+????・もう3球・スタンプのマス) に変わって1回回る。JP 2倍なら、貯まっているジャックポットが2倍になる (持ち越し)。もう3球なら盤面にあと3球 (6〜8球目) が入る (全員の券に効く)。JP ならジャックポット (外れた券の代金の1割と、ブラックジャック・スロット・成り上がりで賭けた額の1割を貯めたもの) を、その回に券を買った人みんなで均等に山分けする。JP+???? ならジャックポットに 1,000〜9,999 を足す (低い額ほど出やすい)。JP・JP 2倍・JP+???? のマスの数はジャックポットの額で変わり、貯まるほど JP が増える。お宝ゲットなら、全員の券ごとに足りないお宝を1つ「1球入ったこと」にする (あと1球で当たりだった券が当たりになる)。</li>
@@ -835,7 +810,6 @@
     <script src="assets/js/game-voyage.js?v=62.2"></script>
     <script src="assets/js/game-underground.js?v=62.2"></script>
     <script src="assets/js/game-wanted.js?v=62.2"></script>
-    <script src="assets/js/game-shop.js?v=62.2"></script>
     <script src="assets/js/game-hl.js?v=62.2"></script>
     <script src="assets/js/game-bingo.js?v=62.2"></script>
     <script src="assets/js/game.js?v=62.2"></script>

@@ -138,10 +138,6 @@ function renderRoute() {
         // 指名手配もチップを持ち込まずに入る (レートがその場で動く)
         view = 'wanted';
         openWanted();
-    } else if (isShopRoute()) {
-        // 購入 (57.5〜)。レートを道具に交換する
-        view = 'shop';
-        openShop();
     } else if (isHlRoute()) {
         // HL (58.3〜)。トークンを手に入れるハイアンドロー
         view = 'hl';
@@ -220,7 +216,7 @@ function isHlOnlyPlayer() {
     return (casino.session?.chips ?? casino.score) >= 300000;
 }
 
-/** HL だけの人が、ほかのゲーム (や購入) を開いたら、その知らせの文。開いてよければ '' */
+/** HL だけの人が、ほかのゲームを開いたら、その知らせの文。開いてよければ '' */
 function richClosedRouteMessage() {
     const route = location.hash.slice(1);
     // ビンゴは誰でも入れる
@@ -240,7 +236,7 @@ function placeHlTile() {
     tile.classList.toggle('hidden', !show);
     tile.classList.toggle('is-hl-featured', show);
     if (show && tiles.firstElementChild !== tile) tiles.prepend(tile);
-    // 使えるレートが 300,000 以上の人には、ほかのゲームと購入を出さない (59.1〜。結果待ちの賭けがあるゲームは出す)
+    // 使えるレートが 300,000 以上の人には、ほかのゲームを出さない (59.1〜。結果待ちの賭けがあるゲームは出す)
     // ビンゴはいつも出す
     const live = { blackjack: isBlackjackLive(), gappori: isGapporiLive(), bingo: true };
     tiles.querySelectorAll('.game-tile').forEach(other => {
