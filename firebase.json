@@ -22,6 +22,7 @@
       "firestore.rules",
       "storage.rules",
       "FIREBASE_MIGRATION.md",
+      "docs/**",
       "README.md",
       "assets/**/README.md"
     ],

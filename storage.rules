@@ -2,8 +2,18 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
+    // 英語 (64.0〜) の録音。本人だけが読み書きでき、音声で 8MB まで。
+    // 古い録音 (基準録音以外・180日) は Cloud Functions (english) が消す
+    match /english/{uid}/{sessionId}/{file} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if request.auth != null && request.auth.uid == uid
+        && request.resource.size < 8 * 1024 * 1024
+        && request.resource.contentType.matches('audio/.*');
+    }
+
+    // 英語の録音は上の規則だけで読む (ここで誰にでも読めるようにしない)
     match /{allPaths=**} {
-      allow read: if true;
+      allow read: if !resource.name.matches('english/.*');
       allow write: if false;
     }
   }

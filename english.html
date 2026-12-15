@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <script src="assets/js/no-zoom.js?v=64.0"></script>
+    <meta name="theme-color" content="#060d16">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Q-Jong">
+    <title>英語 | Q-Jong</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="assets/icon.png?v=2" sizes="1024x1024">
+    <link rel="icon" type="image/png" href="assets/icon.png?v=2">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pirata+One&family=IM+Fell+English:ital@0;1&family=EB+Garamond:wght@400;500;600;700;800&family=Zen+Antique&family=Shippori+Mincho:wght@400;600;700;800&display=swap">
+    <link rel="stylesheet" href="assets/css/style.css?v=64.0">
+    <link rel="stylesheet" href="assets/css/english.css?v=64.0">
+</head>
+<body class="en-page">
+    <header class="hero hero-compact" data-scene="tavern">
+        <div class="hero-scene" aria-hidden="true"></div>
+        <div class="hero-veil" aria-hidden="true"></div>
+        <div class="hero-inner">
+            <h1>英語</h1>
+        </div>
+    </header>
+
+    <main id="main-content">
+        <p id="en-loading" class="en-muted">読み込み中…</p>
+
+        <section id="en-guest" class="tool-box" hidden>
+            <h2>ログインが必要です</h2>
+            <p>英語の練習の記録は人ごとに残すので、マイページでログインしてから開いてください。</p>
+            <a class="action-button w-auto" href="mypage.html">マイページへ</a>
+        </section>
+
+        <!-- ホーム -->
+        <div id="en-home" hidden>
+            <section class="tool-box en-today">
+                <h2>今日の練習</h2>
+                <div id="en-plan"></div>
+            </section>
+
+            <section class="tool-box">
+                <div class="en-row-between">
+                    <h2>英語レート</h2>
+                    <button type="button" class="en-link" data-toggle="en-rate-help">これは何?</button>
+                </div>
+                <p id="en-rate-help" class="en-help" hidden>
+                    今の実力です。練習していない話題で話したとき (週1回の転移テスト・新しい話題の1回目・月1回の保持テスト) だけ動き、上がりも下がりもします。
+                    比べる相手は過去の自分だけで、ほかの人の順位は出しません。アプリのレート (通貨) とは別物です。
+                </p>
+                <div id="en-rate"></div>
+                <div id="en-chart" class="en-chart" aria-label="英語レートの推移"></div>
+            </section>
+
+            <section class="tool-box">
+                <h2>レベル</h2>
+                <div id="en-level"></div>
+            </section>
+
+            <section class="tool-box" id="en-adapt-box" hidden>
+                <h2>自動調整</h2>
+                <div id="en-adapt"></div>
+            </section>
+
+            <section class="tool-box">
+                <div class="en-row-between">
+                    <h2>定型句帳</h2>
+                    <span class="en-muted" id="en-phrase-count"></span>
+                </div>
+                <form id="en-phrase-form" class="en-inline-form">
+                    <input type="text" id="en-phrase-input" placeholder="例: Would it be possible to …" maxlength="120" autocapitalize="off" spellcheck="false">
+                    <button type="submit" class="action-button w-auto">保存</button>
+                </form>
+                <ul id="en-phrases" class="en-phrases"></ul>
+            </section>
+
+            <section class="tool-box">
+                <h2>話題と星</h2>
+                <p class="en-muted">★1 反復セット完了 ／ ★2 別の日に復習 ／ ★3 ロールプレイで用件を達成 ／ ★4 2週間後の再挑戦で1回目が前回3回目の速度の90%以上 ／ ★5 保持テストで達成率80%以上</p>
+                <div id="en-tasks"></div>
+                <details class="en-details" id="en-custom">
+                    <summary>自分の場面を追加 (英語で実際に困る場面)</summary>
+                    <form id="en-task-form" class="en-task-form">
+                        <div class="en-draft">
+                            <input type="text" id="en-draft-input" placeholder="困る場面を一言 (例: 美容院で髪型を説明する)">
+                            <button type="button" class="action-button secondary-button w-auto" id="en-draft-button">AIで下書き</button>
+                        </div>
+                        <label>場面 <select name="scene"><option value="daily">日常</option><option value="work">仕事</option><option value="travel">旅行</option></select></label>
+                        <label>型 <select name="tier"><option value="1">描写</option><option value="2">経験談</option><option value="3" selected>説明</option><option value="4">意見と理由</option><option value="5">交渉・説得</option></select></label>
+                        <label>題名 <input name="title" maxlength="30" required></label>
+                        <label>状況 <input name="situation" maxlength="160" required></label>
+                        <label>独話の指示 <input name="instruction" maxlength="160" required></label>
+                        <label>達成チェック (1行に1つ・2〜5個) <textarea name="checks" rows="4" required></textarea></label>
+                        <label>相手役の最初のせりふ (英語) <input name="opener" maxlength="200"></label>
+                        <label>相手役の想定外の返答 (英語) <input name="twist" maxlength="200"></label>
+                        <label>使える定型句 (1行に1つ) <textarea name="phrases" rows="3"></textarea></label>
+                        <button type="submit" class="action-button w-auto">追加</button>
+                    </form>
+                </details>
+            </section>
+
+            <section class="tool-box">
+                <h2>ペア回 (週1回・30分・任意)</h2>
+                <p class="en-muted">2人に別々の情報を渡します。10分ずつ役割を交代して話し、聞き手は気づいた誤りを記録して、話し終えてから伝えます。訂正は「もう一度言って」と促すか、正しい形を言います。</p>
+                <div id="en-pair"></div>
+            </section>
+
+            <section class="tool-box">
+                <h2>記録と聞き比べ</h2>
+                <div id="en-records"></div>
+            </section>
+
+            <section class="tool-box">
+                <h2>設定</h2>
+                <form id="en-settings" class="en-settings"></form>
+                <div class="en-mic-test">
+                    <button type="button" class="action-button secondary-button w-auto" id="en-mic-test">マイクの確認 (5秒)</button>
+                    <p id="en-mic-result" class="en-muted"></p>
+                </div>
+                <p id="en-env" class="en-muted"></p>
+            </section>
+        </div>
+
+        <!-- 練習中 -->
+        <section id="en-run" class="tool-box en-run" hidden aria-live="polite"></section>
+    </main>
+
+    <footer>
+        <nav class="footer-nav" aria-label="メインメニュー">
+            <a href="index.html"  class="input-link"><span class="nav-icon" data-icon="home" aria-hidden="true"></span><span>ホーム</span></a>
+            <a href="game.html"   class="input-link"><span class="nav-icon" data-icon="game" aria-hidden="true"></span><span>ゲーム</span></a>
+            <a href="english.html" class="input-link" aria-current="page"><span class="nav-icon" data-icon="english" aria-hidden="true"></span><span>英語</span></a>
+            <a href="admin.html" class="input-link" data-master-only hidden><span class="nav-icon" data-icon="admin" aria-hidden="true"></span><span>管理</span></a>
+        </nav>
+    </footer>
+
+    <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-storage-compat.js"></script>
+    <script src="assets/js/firebase-config.js?v=64.0"></script>
+    <script src="assets/js/common.js?v=64.0"></script>
+    <script type="module" src="assets/js/english.js?v=64.0"></script>
+</body>
+</html>

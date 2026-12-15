@@ -112,6 +112,17 @@ service cloud.firestore {
 
     // 船底 (地下労働) の金貨と仕分けの途中の便。積荷の並び (答え) を含み、書き換えられると金貨を偽れるので、
     // 読み書きとも Cloud Functions (underground) だけに限る。
+    // 英語 (64.0〜) の人ごとの記録 (英語レートの元になる指標・XP・復習の予定・途中のセッション)。
+    // 書き換えられるとレートやレベルを偽れるので、Cloud Functions (english) だけが読み書きする
+    match /english_state/{uid} {
+      allow read, write: if false;
+    }
+
+    // 英語のペア回。2人に別々の情報を渡すので、相手の情報が見えないよう Cloud Functions だけに限る
+    match /english_pairs/{pairId} {
+      allow read, write: if false;
+    }
+
     match /underground/{playerId} {
       allow read, write: if false;
     }
