@@ -59,36 +59,6 @@
                 <button type="button" id="logout-button" class="action-button secondary-button mt-10">ログアウト</button>
             </div>
 
-            <nav class="mypage-quick-nav" aria-label="マイページ内メニュー">
-                <a href="#loan-section">借入</a>
-                <a href="#sports-wager-section">スポーツ</a>
-                <a href="#transfer-section">送金</a>
-            </nav>
-
-            <div class="tool-box roadmap-compact" id="career-roadmap-tool">
-                <h3>就活ロードマップ</h3>
-                <div class="roadmap-header">
-                    <span>3年 2026年4月開始</span>
-                </div>
-                <div class="roadmap-list" aria-label="就活ロードマップ">
-                    <div class="roadmap-item" data-roadmap-month="2026-04"><time>3年4月</time><strong>自己分析</strong></div>
-                    <div class="roadmap-item" data-roadmap-month="2026-05"><time>3年5月</time><strong>SPI練習、ES作成</strong></div>
-                    <div class="roadmap-item" data-roadmap-month="2026-06"><time>3年6月</time><strong>夏インターン応募</strong></div>
-                    <div class="roadmap-item" data-roadmap-month="2026-07"><time>3年7月</time><strong>夏インターン</strong></div>
-                    <div class="roadmap-item" data-roadmap-month="2026-08"><time>3年8月</time><strong>夏インターン</strong></div>
-                    <div class="roadmap-item" data-roadmap-month="2026-09"><time>3年9月</time><strong>早期選考開始</strong></div>
-                    <div class="roadmap-item" data-roadmap-month="2026-10"><time>3年10月</time><strong>秋インターン</strong></div>
-                    <div class="roadmap-item" data-roadmap-month="2026-11"><time>3年11月</time><strong>本選考準備</strong></div>
-                    <div class="roadmap-item" data-roadmap-month="2026-12"><time>3年12月</time><strong>冬インターン</strong></div>
-                    <div class="roadmap-item" data-roadmap-month="2027-01"><time>3年1月</time><strong>本選考準備</strong><span>内定率3割</span></div>
-                    <div class="roadmap-item" data-roadmap-month="2027-02"><time>3年2月</time><strong>本選考準備</strong><span>内定率4割</span></div>
-                    <div class="roadmap-item" data-roadmap-month="2027-03"><time>3年3月</time><strong>広報解禁</strong><span>内定率5割</span></div>
-                    <div class="roadmap-item" data-roadmap-month="2027-04"><time>4年4月</time><strong>本選考応募</strong><span>内定率6.5割</span></div>
-                    <div class="roadmap-item" data-roadmap-month="2027-05"><time>4年5月</time><strong>本選考応募</strong><span>内定率8割</span></div>
-                    <div class="roadmap-item" data-roadmap-month="2027-06"><time>4年6月</time><strong>選考解禁</strong><span>内定率9割</span></div>
-                </div>
-            </div>
-
             <details class="tool-box mypage-accordion" id="loan-section">
                 <summary><span>🏦 レートの貸し出し</span></summary>
                 <p class="instruction">
@@ -158,42 +128,10 @@
                 <p id="loan-message" class="hidden" aria-live="polite"></p>
             </details>
 
-            <details class="tool-box mypage-accordion" id="sports-wager-section">
-                <summary><span>💰 スポーツくじ購入</span></summary>
-                <div id="wager-history-container" class="mb-20">
-                    <h4>投票履歴 (最新5件)</h4>
-                    <ul id="wager-history-list"><li>履歴をロード中...</li></ul>
-                </div>
-                <form id="wager-form">
-                    <p class="instruction">投票ユーザー: <strong id="fixed-player-name"></strong></p>
-                    <div class="form-group">
-                        <select id="target-bet" required><option value="" disabled selected>くじを選択</option></select>
-                    </div>
-                    <input type="hidden" id="wager-player" name="wager-player">
-                    <div id="wager-inputs-container"></div>
-                    <button type="button" id="add-wager-row-button" class="action-button secondary-button mt-10">+ 賭けを追加</button>
-                    <button type="submit" class="mt-20">投票を登録</button>
-                </form>
-                <p id="wager-message" class="hidden"></p>
-            </details>
-
-            <details class="tool-box mypage-accordion" id="transfer-section">
-                <summary><span>💸 レート送金</span></summary>
-                <p class="instruction">送金元: <strong id="authenticated-user-transfer"></strong></p>
-                <form id="transfer-form-mypage">
-                    <div class="form-group flex gap-10">
-                        <select id="receiver-player-mypage" required class="flex-1"><option value="" disabled selected>送金先を選択</option></select>
-                        <input type="number" id="transfer-amount-mypage" step="1" min="1" placeholder="レート" required inputmode="numeric" style="flex: 0 0 100px;">
-                    </div>
-                    <button type="submit" class="action-button w-auto">送金を実行</button>
-                </form>
-                <p id="transfer-message-mypage" class="hidden"></p>
-            </details>
-
             <details class="tool-box mypage-accordion" id="notification-section">
                 <summary><span>🔔 通知</span></summary>
                 <p class="instruction">
-                    くじの作成・出席の時間・manabaの締切2日前 をこの端末に通知します。<br>
+                    出席の時間・manabaの締切2日前 をこの端末に通知します。<br>
                     iPhone/iPadは「ホーム画面に追加」したQ-Jongから設定してください。
                 </p>
                 <button type="button" id="enable-notifications-button" class="action-button w-auto btn-green">この端末で通知を受け取る</button>

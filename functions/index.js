@@ -136,12 +136,15 @@ import {
 const app = admin.initializeApp();
 const db = getFirestore(app, 'q-jong');
 const MASTER_USERNAME = 'Kabocha';
+// 画面から updateAllData で丸ごと書き換えるコレクション。
+// スポーツくじ (sports_bets) と就活の投稿 (career_posts) は 63.2 で廃止したので、ここでは読み書きしない
 const FIREBASE_COLLECTIONS = {
   scores: 'players',
-  sports_bets: 'sports_bets',
-  speedstorm_records: 'speedstorm_records',
-  career_posts: 'career_posts'
+  speedstorm_records: 'speedstorm_records'
 };
+// 廃止したコレクションの名前。前の画面は保存のたびにこれを送ってくるので、入っていたら updateAllData が 409 で断る
+// (lotteries・gift_codes は 63.1、sports_bets・career_posts は 63.2 で廃止)
+const RETIRED_SAVE_KEYS = ['lotteries', 'gift_codes', 'sports_bets', 'career_posts'];
 // レート制: 毎日「基準との差」の一定割合が基準へ引き戻されるので、
 // 放置すれば全員が RATE_BASELINE_DEFAULT ちょうどに収束する。
 const RATE_BASELINE_DEFAULT = 3000;
@@ -185,8 +188,6 @@ function toDocId(value) {
 
 function getItemDocId(key, item, index) {
   if (key === 'scores') return toDocId(item.name || `player_${index}`);
-  if (key === 'sports_bets') return toDocId(item.betId ?? item.id ?? `bet_${index}`);
-  if (key === 'career_posts') return toDocId(item.id ?? `career_${index}`);
   if (key === 'speedstorm_records') return toDocId(item.id ?? item.player ?? `speedstorm_${index}`);
   return toDocId(item.id ?? index);
 }
@@ -630,22 +631,16 @@ async function rebuildRateChartQuietly(context) {
 }
 
 /**
- * 人ごとの結果待ちのくじ・賭けの額 (日次レート補正で、レートに足して計算する分)。
- *   スポーツくじ: 結果が出ていない投票 (isWin が null) の額
+ * 人ごとの結果待ちの賭けの額 (日次レート補正で、レートに足して計算する分)。
  *   カジノ: ブラックジャック・宝探しの結果待ちの賭け (押さえている額)
+ *   (スポーツくじの結果が出ていない投票は 63.2 でスポーツくじと一緒に数えなくなった)
  */
-function pendingStakesByPlayer({ sportsBets, playerNames, casinoTables }) {
+function pendingStakesByPlayer({ playerNames, casinoTables }) {
   const pending = new Map();
   const add = (name, amount) => {
     const value = Math.max(0, Math.round(Number(amount) || 0));
     if (name && value) pending.set(name, (pending.get(name) || 0) + value);
   };
-  sportsBets.forEach(bet => {
-    if (bet.status === 'SETTLED') return;
-    (bet.wagers || []).forEach(wager => {
-      if (wager && wager.isWin === null) add(wager.player, wager.amount);
-    });
-  });
   new Set(playerNames).forEach(name => add(name, casinoHeld(casinoTables, authUidFromUsername(name))));
   return pending;
 }
@@ -674,17 +669,15 @@ async function applyDailyRateReversionForToday() {
     const baseline = normalizeRate(settings.rate_baseline ?? RATE_BASELINE_DEFAULT);
     const rate = normalizeReversionRate(settings.rate_reversion_rate);
     const flat = Math.max(0, Math.round(Number(settings.rate_reversion_flat ?? RATE_REVERSION_FLAT_DEFAULT) || 0));
-    const [playersSnapshot, loansSnapshot, sportsSnapshot, casinoTables] = await Promise.all([
+    const [playersSnapshot, loansSnapshot, casinoTables] = await Promise.all([
       transaction.get(db.collection('players')),
       transaction.get(db.collection(LOAN_COLLECTION)),
-      transaction.get(db.collection(FIREBASE_COLLECTIONS.sports_bets)),
       readCasinoTables(transaction)
     ]);
     const nowIso = new Date().toISOString();
-    // 結果待ちのくじ・賭け (56.2〜): くじを買ってレートを減らしておけば徴収を逃れられたので、
+    // 結果待ちの賭け (56.2〜): 賭けてレートを減らしておけば徴収を逃れられたので、
     // 補正は「レート + 結果待ちの分」で計算し、出た増減をレートに入れる
     const pendingByPlayer = pendingStakesByPlayer({
-      sportsBets: sportsSnapshot.docs.map(doc => doc.data()),
       playerNames: playersSnapshot.docs.map(doc => doc.data().name),
       casinoTables
     });
@@ -705,7 +698,7 @@ async function applyDailyRateReversionForToday() {
       if (RATE_EXCLUDED_PLAYERS.has(player.name)) return;
 
       // 1. 日次レート補正。借りたレートも通常のレートなので、そのまま含めて補正する。
-      //    結果待ちのくじ・賭けの分も足した値で計算する (くじを買って徴収を逃れられないように)
+      //    結果待ちの賭けの分も足した値で計算する (賭けて徴収を逃れられないように)
       const before = normalizeRate(player.score);
       const pending = pendingByPlayer.get(player.name) || 0;
       const delta = getRateReversionDelta(before + pending, baseline, rate, flat);
@@ -722,7 +715,7 @@ async function applyDailyRateReversionForToday() {
           delta: after - before,
           source: 'daily_rate_reversion',
           reason: `日次レート補正 基準${baseline} / ${(rate * 100).toFixed(1).replace(/\.0$/, '')}%`
-            + (pending ? ` (結果待ちのくじ・賭け ${pending.toLocaleString('ja-JP')} を含めて計算)` : ''),
+            + (pending ? ` (結果待ちの賭け ${pending.toLocaleString('ja-JP')} を含めて計算)` : ''),
           actor: 'scheduled_function',
           createdAt: nowIso
         });
@@ -1203,60 +1196,7 @@ async function removeInvalidPushTokens(tokenDoc, tokenEntries, tokens, response)
   }
 }
 
-/**
- * 通知を登録している全員 (push_tokens の全端末) に同じ通知を送る。
- * 同じ端末のトークンが複数の人に登録されていても1回だけ送る。失効したトークンは消す
- */
-async function sendPushToEveryone({ title, body, tag, link = APP_URL }) {
-  const snapshot = await db.collection('push_tokens').get();
-  const sentTokens = new Set();
-  let success = 0;
-  let failure = 0;
-  for (const tokenDoc of snapshot.docs) {
-    const tokenEntries = Array.isArray(tokenDoc.data().tokens) ? tokenDoc.data().tokens : [];
-    const tokens = [...new Set(tokenEntries.map(entry => String(entry?.token || '')).filter(Boolean))]
-      .filter(token => !sentTokens.has(token));
-    if (!tokens.length) continue;
-    tokens.forEach(token => sentTokens.add(token));
-
-    const response = await admin.messaging().sendEachForMulticast(pushMessage(tokens, { title, body, tag, link }));
-    success += response.successCount;
-    failure += response.failureCount;
-    await removeInvalidPushTokens(tokenDoc, tokenEntries, tokens, response);
-  }
-  return { success, failure };
-}
-
-/** 「10/1 12:00」。通知の本文用 (JST) */
-function formatJstShortDateTime(iso) {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-}
-
-/** 新しく作られたスポーツくじを全員に知らせる。失敗しても保存は成功扱い (ログだけ残す) */
-async function notifyNewEvents(created) {
-  const messages = [
-    ...created.sports_bets.map(bet => ({
-      title: `🏆 新しいスポーツくじ「${bet.matchName}」`,
-      body: bet.deadline ? `締切 ${formatJstShortDateTime(bet.deadline)}` : 'ホームから投票できます',
-      tag: `sports-bet-${bet.betId}`
-    }))
-  ];
-  let success = 0;
-  let failure = 0;
-  for (const message of messages) {
-    try {
-      const result = await sendPushToEveryone(message);
-      success += result.success;
-      failure += result.failure;
-    } catch (error) {
-      console.error(`くじ作成の通知に失敗しました (${message.tag}):`, error);
-    }
-  }
-  if (messages.length) console.log('notifyNewEvents:', JSON.stringify({ count: messages.length, success, failure }));
-  return { count: messages.length, success, failure };
-}
+// 新しく作られたスポーツくじを全員に知らせる通知 (notifyNewEvents・sendPushToEveryone) は 63.2 でスポーツくじと一緒に無くした
 
 function parseManabaDeadlineDateParts(item) {
   const rawText = String(item?.deadlineText || item?.deadline || '').trim();
@@ -1641,11 +1581,13 @@ export const updateAllData = onRequest({ region: 'asia-northeast1' }, async (req
     }
 
     const data = body.data || {};
-    // 宝くじ・プレゼントコード・ログインボーナスを廃止する前の画面 (開いたままのタブ) は、送る全データに
-    // lotteries と gift_codes を必ず入れてくる (以前の common.js の createEmptyData にあったため)。
-    // そうした古い画面からの保存は受け付けない。受け付けると、宝くじの代金だけ引かれて券が残らない・
-    // 使い切ったプレゼントコードが何度でも使える・ログインボーナスが受け取れ続ける、になるため
-    if (Object.hasOwn(data, 'lotteries') || Object.hasOwn(data, 'gift_codes')) {
+    // 廃止した機能が残っている前の画面 (開いたままのタブ) は、送る全データに廃止したコレクションを必ず入れてくる
+    // (以前の common.js の createEmptyData にあったため)。そうした古い画面からの保存は受け付けない。
+    //   - 63.1 で廃止: lotteries・gift_codes (宝くじ・プレゼントコード・ログインボーナス)。受け付けると、宝くじの代金だけ
+    //     引かれて券が残らない・使い切ったプレゼントコードが何度でも使える・ログインボーナスが受け取れ続ける、になるため
+    //   - 63.2 で廃止: sports_bets・career_posts (スポーツくじ・レート送金・就活)。受け付けると、くじの賭け金だけ引かれて
+    //     投票が残らない・マイページのレート送金ができてしまう、になるため
+    if (RETIRED_SAVE_KEYS.some(key => Object.hasOwn(data, key))) {
       res.status(409).json({ status: 'error', message: '画面が古いままです。ページを再読み込みしてから、もう一度操作してください。' });
       return;
     }
@@ -1653,11 +1595,9 @@ export const updateAllData = onRequest({ region: 'asia-northeast1' }, async (req
     const actor = decoded.username || decoded.uid;
     const nowIso = new Date().toISOString();
 
-    // 新しく作られたスポーツくじ (保存が終わったら全員に通知する)。
-    // 廃止した宝くじ (lotteries)・プレゼントコード (gift_codes) は FIREBASE_COLLECTIONS に無いので、ここでは読み書きしない
-    let created = { sports_bets: [] };
+    // 廃止した宝くじ (lotteries)・プレゼントコード (gift_codes)・スポーツくじ (sports_bets)・就活の投稿 (career_posts) は
+    // FIREBASE_COLLECTIONS に無いので、ここでは読み書きしない (残っている文書も消さない)
     const historyCount = await db.runTransaction(async transaction => {
-      created = { sports_bets: [] };
       const snapshots = new Map();
       for (const [key, collectionName] of Object.entries(FIREBASE_COLLECTIONS)) {
         snapshots.set(key, await transaction.get(db.collection(collectionName)));
@@ -1673,7 +1613,6 @@ export const updateAllData = onRequest({ region: 'asia-northeast1' }, async (req
       for (const [key, collectionName] of Object.entries(FIREBASE_COLLECTIONS)) {
         const collectionRef = db.collection(collectionName);
         const nextIds = new Set();
-        const existingIds = new Set(snapshots.get(key).docs.map(doc => doc.id));
         const existingById = new Map(snapshots.get(key).docs.map(doc => [doc.id, doc.data()]));
 
         (Array.isArray(data[key]) ? data[key] : []).forEach((item, index) => {
@@ -1701,9 +1640,6 @@ export const updateAllData = onRequest({ region: 'asia-northeast1' }, async (req
             if (tokens > 0) payload.tokens = tokens;
             else delete payload.tokens;
           }
-          if (Object.hasOwn(created, key) && !existingIds.has(docId)) {
-            created[key].push(payload);
-          }
           transaction.set(collectionRef.doc(docId), payload);
         });
 
@@ -1730,9 +1666,8 @@ export const updateAllData = onRequest({ region: 'asia-northeast1' }, async (req
     if (historyCount > 0) {
       await rebuildRateChartQuietly('updateAllData');
     }
-    const notifications = await notifyNewEvents(created);
 
-    res.status(200).json({ status: 'success', message: 'データをFirebaseに保存しました。', notifications });
+    res.status(200).json({ status: 'success', message: 'データをFirebaseに保存しました。' });
   } catch (error) {
     console.error(error);
     res.status(500).json({ status: 'error', message: `Firebase書き込み失敗: ${error.message}` });

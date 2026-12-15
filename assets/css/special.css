@@ -170,29 +170,6 @@ html.special-theme label {
 }
 
 /* ============================================================
-   くじ・賭けタイル
-   ============================================================ */
-html.special-theme .bet-tile,
-html.special-theme .bet-card {
-    background-color: #ffffff;
-    border-color: rgba(82, 139, 186, 0.2);
-    border-left-color: #5c9ccd;
-}
-
-html.special-theme .bet-tile h4 {
-    color: var(--color-indigo);
-    border-bottom-color: rgba(127, 183, 163, 0.25);
-}
-
-html.special-theme .bet-deadline { color: #59768f; }
-
-html.special-theme .my-wager-text {
-    color: #31465e;
-    background: linear-gradient(to right, rgba(143, 110, 213, 0.1), transparent);
-    border-left-color: var(--color-accent);
-}
-
-/* ============================================================
    メッセージ
    ============================================================ */
 html.special-theme .message.success {
@@ -278,7 +255,8 @@ html.special-theme table tr:hover td {
 }
 
 /* ============================================================
-   就活・SPI
+   見出し・リンク・マイページのアコーディオン
+   (就活ロードマップ・SPI・マイページのクイックナビは廃止)
    ============================================================ */
 html.special-theme .ranking-panel h2 {
     color: var(--color-indigo);
@@ -293,23 +271,6 @@ html.special-theme .career-link:hover {
     color: var(--color-accent);
 }
 
-html.special-theme .career-offers {
-    color: #c65d7b;
-}
-
-html.special-theme .mypage-quick-nav a {
-    background-color: #f4f8ff;
-    border-color: rgba(82, 139, 186, 0.22);
-    color: #5c73c9;
-}
-
-html.special-theme .mypage-quick-nav a:hover,
-html.special-theme .mypage-quick-nav a:active {
-    background-color: #6f55b7;
-    color: #fff;
-    border-color: rgba(143, 110, 213, 0.52);
-}
-
 html.special-theme .mypage-accordion > summary::after {
     border-color: rgba(143, 110, 213, 0.32);
     color: #6f55b7;
@@ -321,41 +282,4 @@ html.special-theme .mypage-accordion[open] > summary {
 
 html.special-theme .mypage-accordion[open] > summary::after {
     background-color: #f4f8ff;
-}
-
-html.special-theme .roadmap-item {
-    background-color: rgba(255, 255, 255, 0.88);
-    border-color: rgba(143, 110, 213, 0.18);
-}
-
-html.special-theme .roadmap-item.is-current {
-    border-color: rgba(143, 110, 213, 0.6);
-    border-left-color: #6f55b7;
-    box-shadow: 0 6px 18px rgba(82, 139, 186, 0.12);
-}
-
-html.special-theme .roadmap-header span {
-    background-color: #f4f8ff;
-    border-color: rgba(82, 139, 186, 0.18);
-}
-
-html.special-theme .spi-stat-item {
-    background: linear-gradient(180deg, #ffffff 0%, #f4f8ff 100%);
-    border-color: rgba(143, 110, 213, 0.18);
-}
-
-html.special-theme .spi-progress,
-html.special-theme .spi-stat-item strong {
-    color: #6f55b7;
-}
-
-html.special-theme .spi-question-card,
-html.special-theme .spi-choice {
-    background-color: rgba(255, 255, 255, 0.88);
-    border-color: rgba(82, 139, 186, 0.18);
-}
-
-html.special-theme .spi-choice:hover {
-    background-color: #f2eaff;
-    border-color: rgba(143, 110, 213, 0.45);
 }

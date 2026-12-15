@@ -3,7 +3,6 @@
 const SCORES_CONTAINER = document.getElementById('scores-container');
 // 削除: const TITLES_CONTAINER = document.getElementById('titles-container');
 const LAST_UPDATE_ELEMENT = document.getElementById('last-update');
-const SPORTS_BETS_CONTAINER = document.getElementById('sports-bets-container');
 const HOME_MANABA_ASSIGNMENT_LIST = document.getElementById('home-manaba-assignment-list');
 const HOME_MANABA_MESSAGE = document.getElementById('home-manaba-message');
 const REFRESH_BUTTON = document.getElementById('refresh-button');
@@ -17,11 +16,10 @@ const HOME_MANABA_SYNC_INTERVAL_MS = 60 * 60 * 1000;
  * データを受け取って全セクションを描画する
  */
 function renderWithData(allData, isStale = false) {
-    if (!SCORES_CONTAINER || !SPORTS_BETS_CONTAINER || !LAST_UPDATE_ELEMENT) return;
+    if (!SCORES_CONTAINER || !LAST_UPDATE_ELEMENT) return;
 
     const rawScores = allData.scores || [];
     homeLatestScores = rawScores;
-    const sportsBets = allData.sports_bets || [];
 
     if (rawScores.length === 0) {
         SCORES_CONTAINER.innerHTML = '<p class="error">データが見つかりませんでした。</p>';
@@ -68,10 +66,9 @@ function renderWithData(allData, isStale = false) {
     html += '</ul>';
     SCORES_CONTAINER.innerHTML = html;
 
-    renderSportsBets(sportsBets, displayScores);
     renderHomeRules(allData);
     // 見出しの船長のひとこと (home-captain.js)
-    window.qjongCaptain?.update({ scores: rawScores, loans: allData.loans, sportsBets });
+    window.qjongCaptain?.update({ scores: rawScores, loans: allData.loans });
     const timeStr = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
     LAST_UPDATE_ELEMENT.textContent = isStale ? `キャッシュ表示 (更新中...)` : `最終更新: ${timeStr}`;
 }
@@ -118,7 +115,7 @@ function renderHomeRules(allData) {
  * キャッシュから即時描画 → バックグラウンドで最新取得して更新
  */
 async function renderScores() {
-    if (!SCORES_CONTAINER || !SPORTS_BETS_CONTAINER || !LAST_UPDATE_ELEMENT) return;
+    if (!SCORES_CONTAINER || !LAST_UPDATE_ELEMENT) return;
 
     // 1. キャッシュがあれば即座に描画 (ローディング表示なし)
     const cached = localStorage.getItem(LS_DATA_KEY);
@@ -130,7 +127,6 @@ async function renderScores() {
         }
     } else {
         SCORES_CONTAINER.innerHTML = loadingSkeletonHtml(3, 'ランキングを読み込み中');
-        SPORTS_BETS_CONTAINER.innerHTML = loadingSkeletonHtml(1, 'くじデータを読み込み中');
     }
 
     // 2. 最新データを取得して更新
@@ -258,84 +254,6 @@ function renderHomeManabaAssignmentTable(record) {
             </table>
         </div>`;
 }
-
-/**
- * スポーツくじのタイルを描画する関数
- * @param {Array<Object>} sportsBets - sports_betsデータ
- * @param {Array<Object>} displayScores - ランキングに表示されているプレイヤーのスコア
- */
-function renderSportsBets(sportsBets, displayScores) {
-    if (!SPORTS_BETS_CONTAINER) return; // ★ 修正: nullチェックを追加
-
-    // OPENとCLOSEDのくじを表示
-    const activeBets = sportsBets.filter(bet => bet.status === 'OPEN' || bet.status === 'CLOSED');
-    
-    if (activeBets.length === 0) {
-        SPORTS_BETS_CONTAINER.innerHTML = '<p class="info-text">現在、開催中または結果待ちのくじはありません。</p>';
-        return;
-    }
-
-    // プレイヤー名の配列を取得
-    const playerNames = displayScores.map(p => p.name);
-
-    let html = '<div class="bet-grid">';
-    
-    activeBets.forEach(bet => {
-        let myWagerInfo = '';
-        let totalWagers = 0;
-        
-        const playerWagers = bet.wagers.filter(w => playerNames.includes(w.player));
-        
-        // プレイヤーごとの合計掛け金を計算
-        const playerTotalWagers = playerWagers.reduce((sum, w) => sum + w.amount, 0);
-
-        if (playerTotalWagers > 0) {
-            totalWagers = playerTotalWagers;
-            myWagerInfo = `<p class="my-wager-text">✅ 合計賭けレート: ${formatRate(totalWagers)}</p>`;
-            myWagerInfo += '<ul class="my-wagers-list">';
-            
-            // プレイヤーごとの個別の賭けを表示
-            playerWagers.forEach(wager => {
-                const itemDisplay = wager.item.length > 30 ? wager.item.substring(0, 30) + '...' : wager.item;
-                // 投票履歴はマイページで確認する形にするため、ここでは簡易表示に
-                myWagerInfo += `<li>${itemDisplay} に ${formatRate(wager.amount)}</li>`;
-            });
-
-            myWagerInfo += '</ul>';
-        } else {
-            myWagerInfo = `<p class="my-wager-text">まだ投票されていません。</p>`;
-        }
-        
-        const statusClass = bet.status === 'OPEN' ? 'status-open' : 'status-closed';
-        const statusText = bet.status === 'OPEN' ? '【開催中】' : '【締切済み】';
-
-        // 締切日時の表示 (deadlineが有効な場合)
-        let deadlineHtml = '';
-        if (bet.deadline) {
-            const deadline = new Date(bet.deadline);
-            const formattedDeadline = deadline.toLocaleDateString('ja-JP', { month: '2-digit', day: '2-digit' }) + ' ' + 
-                                      deadline.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
-            deadlineHtml = `<p class="bet-deadline">締切: ${formattedDeadline}</p>`;
-        }
-
-        html += `
-            <div class="bet-tile ${statusClass}">
-                <h4>${statusText} ${bet.matchName} (#${bet.betId})</h4>
-                <div class="odds-info-display">
-                    ${deadlineHtml}
-                    <!-- 削除: 開設者名の表示 -->
-                    <!-- <p class="bet-creator">開設者: <strong>${bet.creator || 'N/A'}</strong></p> -->
-                </div>
-                ${myWagerInfo}
-                <p class="total-wager-text">総賭けレート: ${formatRate(bet.wagers.reduce((sum, w) => sum + w.amount, 0))}</p>
-            </div>
-        `;
-    });
-    
-    html += '</div>';
-    SPORTS_BETS_CONTAINER.innerHTML = html;
-}
-
 
 async function renderHomePage() {
     await Promise.all([

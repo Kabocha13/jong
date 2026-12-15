@@ -1,10 +1,10 @@
 // assets/js/common.js
 
+// スポーツくじ (sports_bets) と就活の投稿 (career_posts) は 63.2 で廃止した。読まず、保存のときも送らない
+// (送ると updateAllData が「画面が古いまま」として断る)
 const FIREBASE_COLLECTIONS = {
     scores: 'players',
-    sports_bets: 'sports_bets',
-    speedstorm_records: 'speedstorm_records',
-    career_posts: 'career_posts'
+    speedstorm_records: 'speedstorm_records'
 };
 // -----------------------------------------------------------------
 // レート制の基本設定
@@ -313,9 +313,7 @@ async function syncManabaAssignmentsNow() {
 function createEmptyData() {
     return {
         scores: [],
-        sports_bets: [],
         speedstorm_records: [],
-        career_posts: [],
         rate_baseline: RATE_BASELINE_DEFAULT,
         rate_reversion_rate: RATE_REVERSION_RATE_DEFAULT,
         rate_reversion_flat: RATE_REVERSION_FLAT_DEFAULT,
@@ -463,8 +461,6 @@ function toDocId(value) {
 
 function getItemDocId(key, item, index) {
     if (key === 'scores') return toDocId(item.name || `player_${index}`);
-    if (key === 'sports_bets') return toDocId(item.betId ?? item.id ?? `bet_${index}`);
-    if (key === 'career_posts') return toDocId(item.id ?? `career_${index}`);
     if (key === 'speedstorm_records') return toDocId(item.id ?? item.player ?? `speedstorm_${index}`);
     return toDocId(item.id ?? index);
 }
@@ -756,7 +752,7 @@ const FETCH_CACHE_TTL = 10000; // 10秒間キャッシュ
 
 /**
  * Firebaseから最新の全データを取得する関数
- * @returns {Promise<object>} 全データ (scores, sports_bets, speedstorm_records, career_posts と settings/app の値)
+ * @returns {Promise<object>} 全データ (scores, speedstorm_records と settings/app の値)
  */
 async function fetchAllData() {
     // キャッシュが有効なら即返す
@@ -779,9 +775,9 @@ async function fetchAllData() {
     return _fetchInFlight;
 }
 
-// ホーム用 (61.9〜)。ホームで出さないコレクション (スピードストームの記録・キャリアの投稿) を読まない。
+// ホーム用 (61.9〜)。ホームで出さないコレクション (スピードストームの記録) を読まない。
 // 全部のデータ (fetchAllData) が新しければそれを使う
-const HOME_SKIPPED_COLLECTIONS = new Set(['speedstorm_records', 'career_posts']);
+const HOME_SKIPPED_COLLECTIONS = new Set(['speedstorm_records']);
 let _homeFetchCache = null;
 let _homeFetchCacheTime = 0;
 let _homeFetchInFlight = null;
@@ -872,16 +868,12 @@ async function fetchAllDataFromFirebase(skip = new Set()) {
 
     const [
         scores,
-        sportsBets,
         speedstormRecords,
-        careerPosts,
         settingsDoc,
         loans,
     ] = await Promise.all([
         collection('scores'),
-        collection('sports_bets'),
         collection('speedstorm_records'),
-        collection('career_posts'),
         db.collection('settings').doc('app').get(),
         fetchLoansQuietly(db),
     ]);
@@ -889,9 +881,7 @@ async function fetchAllDataFromFirebase(skip = new Set()) {
     const settings = settingsDoc.exists ? settingsDoc.data() : {};
     const record = normalizeFetchedRecord({
         scores,
-        sports_bets: sportsBets,
         speedstorm_records: speedstormRecords,
-        career_posts: careerPosts,
         loans,
         rate_baseline: settings.rate_baseline ?? RATE_BASELINE_DEFAULT,
         rate_reversion_rate: settings.rate_reversion_rate ?? RATE_REVERSION_RATE_DEFAULT,
@@ -926,7 +916,7 @@ async function fetchScores() {
 
 /**
  * Firebaseに新しい全データを上書き保存する関数
- * @param {object} newData - scores, sports_bets, speedstorm_records などを含む新しい全データ
+ * @param {object} newData - scores, speedstorm_records などを含む新しい全データ
  * @returns {Promise<object>} APIからの応答
  */
 async function updateAllData(newData) {
@@ -1006,8 +996,7 @@ async function updateAllDataInFirebase(newData) {
         return {
             status: "success",
             message: functionResult.message || "データをFirebaseに保存しました。",
-            totalChange: 0,
-            notifications: functionResult.notifications || null   // 新しいくじを全員に知らせた結果
+            totalChange: 0
         };
     } catch (error) {
         console.error("Firebase書き込み中にエラー:", error);

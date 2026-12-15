@@ -586,8 +586,7 @@ main > h2::after,
 }
 
 /* ホーム: 2枚並びのパネル */
-.home-campus-grid,
-.home-events-section {
+.home-campus-grid {
     display: grid;
     gap: clamp(12px, 2vw, 18px);
     grid-template-columns: 1fr;
@@ -613,54 +612,11 @@ main > h2::after,
     font-size: 0.72em;
 }
 
-.home-event-group h4 {
-    margin: 0 0 8px;
-    font-size: 0.84em;
-    letter-spacing: 0.14em;
-    color: var(--color-indigo);
-}
-
 #home-manaba-assignment-list .text-small { color: var(--ink-soft); }
 
 /* ------------------------------------------------------------
-   7. マイページ: クイックナビとアコーディオン
+   7. マイページ: アコーディオン (クイックナビは 63.2 で廃止)
    ------------------------------------------------------------ */
-.mypage-quick-nav {
-    position: sticky;
-    top: 0;
-    z-index: 20;
-    display: flex;
-    gap: 6px;
-    margin: 0 0 16px;
-    padding: 8px 4px;
-    overflow-x: auto;
-    scrollbar-width: none;
-    background: linear-gradient(180deg, rgba(10, 19, 24, 0.94), rgba(10, 19, 24, 0.7));
-    backdrop-filter: blur(3px);
-}
-
-.mypage-quick-nav::-webkit-scrollbar { display: none; }
-
-.mypage-quick-nav a {
-    flex: 0 0 auto;
-    padding: 7px 13px;
-    font-size: 0.78em;
-    letter-spacing: 0.08em;
-    text-decoration: none;
-    white-space: nowrap;
-    color: var(--brass-pale);
-    background: linear-gradient(180deg, var(--timber-mid), var(--timber));
-    border: 1px solid rgba(201, 146, 47, 0.5);
-    border-radius: 999px;
-}
-
-.mypage-quick-nav a:hover,
-.mypage-quick-nav a:focus-visible {
-    color: #fff;
-    border-color: var(--brass-light);
-    box-shadow: 0 0 12px var(--lantern-glow);
-}
-
 .mypage-accordion > summary {
     display: flex;
     align-items: center;
@@ -931,91 +887,10 @@ button[aria-busy="true"] { cursor: progress; }
 .ranking-item.in-debt { border-left-style: dashed; border-left-color: var(--rum); }
 
 /* ------------------------------------------------------------
-   10. くじ・賭けタイル — 積み上げた宝箱
+   10. 入力行と表 — 麻雀の結果入力・manaba・管理画面
+   (くじ・賭けのタイルは 63.2 でスポーツくじと一緒に廃止)
    ------------------------------------------------------------ */
-.bet-grid {
-    display: grid;
-    gap: 12px;
-    grid-template-columns: 1fr;
-}
-
-.bet-tile,
-.bet-card {
-    padding: 14px;
-    color: var(--ink);
-    background:
-        var(--img-parchment),
-        linear-gradient(180deg, var(--parchment-warm), var(--parchment));
-    background-size: 340px, auto;
-    background-blend-mode: multiply, normal;
-    border: 1px solid rgba(201, 146, 47, 0.4);
-    border-top: 2px solid var(--timber-light);
-    border-radius: var(--radius-sm);
-    box-shadow: var(--shadow-panel), inset 0 1px 0 rgba(255, 238, 196, 0.4);
-}
-
-.bet-tile h4,
-.bet-card h4 {
-    margin: 0 0 10px;
-    font-size: 0.92em;
-    letter-spacing: 0.06em;
-    color: var(--color-indigo);
-    overflow-wrap: anywhere;
-}
-
-.bet-tile.status-open   { border-top-color: var(--ok); }
-.bet-tile.status-closed { border-top-color: var(--rum); opacity: 0.94; }
-
-.status-label {
-    display: inline-block;
-    padding: 2px 8px;
-    font-size: 0.72em;
-    letter-spacing: 0.08em;
-    border-radius: 999px;
-    color: var(--parchment);
-    background: var(--color-indigo);
-}
-
-.status-open .status-label  { background: var(--ok); }
-.status-closed .status-label { background: var(--rum); }
-
-.odds-info,
-.odds-info-display { margin-bottom: 8px; }
-
-.bet-deadline,
-.bet-creator,
-.settled-info,
-.total-wager-text {
-    margin: 2px 0;
-    font-size: 0.82em;
-    color: var(--ink-soft);
-}
-
-.total-wager-text { font-weight: 700; color: var(--ink); }
-
-.my-wager-text {
-    margin: 8px 0;
-    padding: 8px 10px;
-    font-size: 0.84em;
-    background: rgba(255, 182, 72, 0.16);
-    border-left: 3px solid var(--brass);
-    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-}
-
-.my-wagers-list,
-.wagers-list {
-    margin: 8px 0 0;
-    padding-left: 18px;
-    font-size: 0.84em;
-}
-
-.my-wagers-list li,
-.wagers-list li { margin-bottom: 4px; }
-
-.wager-item,
-.wager-result-row,
-.player-input-row,
-.settle-wagers-form .wager-result-radio {
+.player-input-row {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -1024,11 +899,6 @@ button[aria-busy="true"] { cursor: progress; }
 }
 
 .player-input-row label { flex: 0 0 auto; min-width: 84px; margin-bottom: 0; font-size: 0.84em; }
-
-.wager-info { font-size: 0.84em; }
-
-.close-bet,
-.finalize-bet { margin-top: 10px; }
 
 .career-table,
 .manaba-assignment-table {
@@ -1056,8 +926,7 @@ button[aria-busy="true"] { cursor: progress; }
 
 .career-table tr:hover td { background: rgba(255, 182, 72, 0.14); }
 
-.career-table-wrap,
-.career-offers { overflow-x: auto; }
+.career-table-wrap { overflow-x: auto; }
 
 .manaba-assignment-table tr.manaba-assignment-urgent td { background: rgba(191, 59, 49, 0.14); }
 .manaba-assignment-table tr.manaba-assignment-urgent td:nth-child(3) { font-weight: 700; color: var(--ng); }
@@ -1124,8 +993,6 @@ input[type="radio"] {
     margin: 0 12px 8px 0;
     font-size: 0.86em;
 }
-
-.applied-odds-input { max-width: 130px; }
 
 /* ------------------------------------------------------------
    12. 認証カード
@@ -1264,62 +1131,7 @@ html.auth-pending #auth-section { visibility: hidden; }
     color: var(--color-indigo);
 }
 
-/* ------------------------------------------------------------
-   15. 就活ロードマップ
-   ------------------------------------------------------------ */
-.roadmap-header,
-.roadmap-compact .roadmap-header {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 10px;
-}
-
-.roadmap-header h3 { margin: 0; padding: 0; border: none; }
-.roadmap-header span,
-.roadmap-compact .roadmap-header span { font-size: 0.76em; color: var(--ink-soft); }
-
-.roadmap-list,
-.roadmap-compact .roadmap-list {
-    display: flex;
-    gap: 8px;
-    overflow-x: auto;
-    padding-bottom: 8px;
-    scroll-snap-type: x proximity;
-}
-
-.roadmap-item,
-.roadmap-compact .roadmap-item {
-    flex: 0 0 118px;
-    scroll-snap-align: start;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    padding: 9px 10px;
-    font-size: 0.78em;
-    background: rgba(255, 255, 255, 0.45);
-    border: 1px solid rgba(201, 146, 47, 0.35);
-    border-top: 3px solid var(--parchment-edge);
-    border-radius: var(--radius-sm);
-}
-
-.roadmap-item time { font-size: 0.86em; color: var(--ink-soft); }
-.roadmap-item strong,
-.roadmap-compact .roadmap-item strong { font-size: 0.96em; color: var(--color-indigo); }
-.roadmap-item span,
-.roadmap-compact .roadmap-item span { font-size: 0.86em; color: var(--warn); }
-
-.roadmap-item.is-current {
-    border-top-color: var(--lantern);
-    background: rgba(255, 182, 72, 0.2);
-    box-shadow: 0 0 12px var(--lantern-glow);
-}
-
-.roadmap-item.is-current time::after {
-    content: ' ●';
-    color: var(--lantern);
-}
+/* 15. 就活ロードマップは 63.2 で廃止 */
 
 /* ------------------------------------------------------------
    16. メッセージ・トースト・スケルトン
@@ -1604,15 +1416,6 @@ footer {
     letter-spacing: 0.2em;
     color: var(--brass-pale);
 }
-
-.management-tools {
-    display: grid;
-    gap: clamp(12px, 2vw, 18px);
-    grid-template-columns: 1fr;
-}
-
-.result-tools-score { font-weight: 700; }
-.result-button { margin-top: 8px; }
 
 /* ------------------------------------------------------------
    19. レート推移グラフ — 航海日誌の折れ線
@@ -6038,18 +5841,12 @@ button.loan-quick-button:disabled { opacity: 0.4; }
 
     .home-campus-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
-    .bet-grid { grid-template-columns: repeat(auto-fit, minmax(258px, 1fr)); }
-    .management-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-
     .cafeteria-layout { display: flex; gap: 16px; }
     .cafeteria-panel { flex: 1; }
 
     button,
     button[type="submit"],
     .action-button { width: auto; min-width: 210px; }
-
-    .roadmap-item,
-    .roadmap-compact .roadmap-item { flex-basis: 132px; }
 }
 
 /* ------------------------------------------------------------
@@ -6067,8 +5864,6 @@ button.loan-quick-button:disabled { opacity: 0.4; }
     }
 
     .ranking-item { padding: 13px 18px; }
-
-    .mypage-quick-nav { justify-content: center; }
 }
 
 /* ------------------------------------------------------------
