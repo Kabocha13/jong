@@ -4,8 +4,6 @@ const FIREBASE_COLLECTIONS = {
     scores: 'players',
     sports_bets: 'sports_bets',
     speedstorm_records: 'speedstorm_records',
-    lotteries: 'lotteries',
-    gift_codes: 'gift_codes',
     career_posts: 'career_posts'
 };
 // -----------------------------------------------------------------
@@ -26,10 +24,6 @@ const MAHJONG_CPU_NAME = '3mahjong';
 const MAHJONG_CPU_RATE = RATE_BASELINE_DEFAULT;
 const MAHJONG_CPU_MAX_SEATS = 2;            // 1卓に入れられるCPUの人数 (三麻・四麻とも)
 const RATE_EXCLUDED_PLAYERS = [MAHJONG_CPU_NAME];  // 日次補正の対象外
-const RATE_BONUS_AMOUNTS = { luxury: 10, pro: 5, none: 1 };
-const RATE_BONUS_PENALTY = 10;               // ペナルティ時の減少量
-const RATE_BONUS_SPECIAL = 30;               // 特別ボーナスの加算量
-const RATE_BONUS_SPECIAL_PERCENT = 1;        // 特別ボーナスの発生確率 (%)
 const RATE_CHART_COLLECTION = 'rate_chart';  // レート推移グラフ用 (日別の終値)
 const RATE_CHART_DOC = 'daily';
 const RATE_CHART_TODAY_DOC = 'today';   // 今日の分だけ (カジノは1回ごとにここを動かす。daily の最後の日をこれで置き換える)
@@ -321,8 +315,6 @@ function createEmptyData() {
         scores: [],
         sports_bets: [],
         speedstorm_records: [],
-        lotteries: [],
-        gift_codes: [],
         career_posts: [],
         rate_baseline: RATE_BASELINE_DEFAULT,
         rate_reversion_rate: RATE_REVERSION_RATE_DEFAULT,
@@ -370,10 +362,7 @@ function normalizeFetchedRecord(record) {
     normalized.scores = (normalized.scores || []).map(player => ({
         ...player,
         score: normalizeRate(player.score),
-        status: player.status || 'none',
-        dailyProbability: toFiniteNumber(player.dailyProbability, 0),
-        accumulatedProbability: toFiniteNumber(player.accumulatedProbability, 0),
-        dailyPressCount: Math.max(0, Math.floor(toFiniteNumber(player.dailyPressCount, 0)))
+        status: player.status || 'none'
     }));
     normalized.loans = Array.isArray(normalized.loans)
         ? normalized.loans.map(normalizeLoanRecord).filter(loan => loan.player)
@@ -475,8 +464,6 @@ function toDocId(value) {
 function getItemDocId(key, item, index) {
     if (key === 'scores') return toDocId(item.name || `player_${index}`);
     if (key === 'sports_bets') return toDocId(item.betId ?? item.id ?? `bet_${index}`);
-    if (key === 'lotteries') return toDocId(item.lotteryId ?? item.id ?? `lottery_${index}`);
-    if (key === 'gift_codes') return toDocId(item.code ?? item.name ?? item.id ?? `gift_${index}`);
     if (key === 'career_posts') return toDocId(item.id ?? `career_${index}`);
     if (key === 'speedstorm_records') return toDocId(item.id ?? item.player ?? `speedstorm_${index}`);
     return toDocId(item.id ?? index);
@@ -769,7 +756,7 @@ const FETCH_CACHE_TTL = 10000; // 10秒間キャッシュ
 
 /**
  * Firebaseから最新の全データを取得する関数
- * @returns {Promise<object>} 全データ (scores, sports_bets, speedstorm_records, lotteries)
+ * @returns {Promise<object>} 全データ (scores, sports_bets, speedstorm_records, career_posts と settings/app の値)
  */
 async function fetchAllData() {
     // キャッシュが有効なら即返す
@@ -792,9 +779,9 @@ async function fetchAllData() {
     return _fetchInFlight;
 }
 
-// ホーム用 (61.9〜)。ホームで出さないコレクション (スピードストームの記録・ギフトコード・キャリアの投稿) を読まない。
+// ホーム用 (61.9〜)。ホームで出さないコレクション (スピードストームの記録・キャリアの投稿) を読まない。
 // 全部のデータ (fetchAllData) が新しければそれを使う
-const HOME_SKIPPED_COLLECTIONS = new Set(['speedstorm_records', 'gift_codes', 'career_posts']);
+const HOME_SKIPPED_COLLECTIONS = new Set(['speedstorm_records', 'career_posts']);
 let _homeFetchCache = null;
 let _homeFetchCacheTime = 0;
 let _homeFetchInFlight = null;
@@ -887,8 +874,6 @@ async function fetchAllDataFromFirebase(skip = new Set()) {
         scores,
         sportsBets,
         speedstormRecords,
-        lotteries,
-        giftCodes,
         careerPosts,
         settingsDoc,
         loans,
@@ -896,8 +881,6 @@ async function fetchAllDataFromFirebase(skip = new Set()) {
         collection('scores'),
         collection('sports_bets'),
         collection('speedstorm_records'),
-        collection('lotteries'),
-        collection('gift_codes'),
         collection('career_posts'),
         db.collection('settings').doc('app').get(),
         fetchLoansQuietly(db),
@@ -908,8 +891,6 @@ async function fetchAllDataFromFirebase(skip = new Set()) {
         scores,
         sports_bets: sportsBets,
         speedstorm_records: speedstormRecords,
-        lotteries,
-        gift_codes: giftCodes,
         career_posts: careerPosts,
         loans,
         rate_baseline: settings.rate_baseline ?? RATE_BASELINE_DEFAULT,
@@ -945,7 +926,7 @@ async function fetchScores() {
 
 /**
  * Firebaseに新しい全データを上書き保存する関数
- * @param {object} newData - scores, sports_bets, speedstorm_records, lotteries を含む新しい全データ
+ * @param {object} newData - scores, sports_bets, speedstorm_records などを含む新しい全データ
  * @returns {Promise<object>} APIからの応答
  */
 async function updateAllData(newData) {
@@ -1245,169 +1226,6 @@ async function saveLoanSettings(values) {
     await db.collection('settings').doc('app').set(payload, { merge: true });
     invalidateFetchCache();
     return normalized;
-}
-
-// -----------------------------------------------------------------
-// ログインボーナス (ホーム／マイページ共通)
-//   押すたびに小さくレートが増えるが、押すほどペナルティ確率が上がる。
-// -----------------------------------------------------------------
-
-function getRateBonusAmount(status) {
-    return RATE_BONUS_AMOUNTS[status] ?? RATE_BONUS_AMOUNTS.none;
-}
-
-function getRateBonusMemberLabel(status) {
-    if (status === 'luxury') return 'Luxury';
-    if (status === 'pro') return 'Pro';
-    return '一般';
-}
-
-function getJstDayNumber(dateText) {
-    const match = String(dateText || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
-    if (!match) return null;
-    return Math.floor(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])) / 86400000);
-}
-
-function getElapsedBonusDays(lastDate, todayJst) {
-    const lastDay = getJstDayNumber(lastDate);
-    const todayDay = getJstDayNumber(todayJst);
-    if (lastDay === null || todayDay === null) return lastDate === todayJst ? 0 : 1;
-    return Math.max(0, todayDay - lastDay);
-}
-
-function clampBonusProbability(value) {
-    return Math.min(100, Math.max(0, toFiniteNumber(value, 0)));
-}
-
-/** 日付が変わっていた場合の減衰を反映した、いまのボーナス状態 */
-function getRateBonusState(player) {
-    const todayJst = getJstDateKey();
-    let daily = toFiniteNumber(player?.dailyProbability, 0);
-    let accumulated = toFiniteNumber(player?.accumulatedProbability, 0);
-    let pressCount = Math.max(0, Math.floor(toFiniteNumber(player?.dailyPressCount, 0)));
-
-    const elapsedDays = getElapsedBonusDays(player?.lastBonusDate || '', todayJst);
-    if (elapsedDays > 0) {
-        daily = 0;
-        accumulated = Math.max(0, accumulated - 5 * elapsedDays);
-        pressCount = 0;
-    }
-
-    return {
-        todayJst,
-        daily,
-        accumulated,
-        pressCount,
-        total: clampBonusProbability(daily + accumulated),
-        status: player?.status || 'none',
-        bonusAmount: getRateBonusAmount(player?.status || 'none'),
-        memberLabel: getRateBonusMemberLabel(player?.status || 'none')
-    };
-}
-
-/**
- * ログインボーナスを1回受け取り、結果を返す。
- * 画面表示はホーム・マイページそれぞれで行う。
- */
-async function claimRateBonus(playerName) {
-    if (!playerName) return { status: 'error', message: '認証エラーが発生しました。' };
-
-    const currentData = await fetchAllData();
-    const scoresMap = new Map(currentData.scores.map(player => [player.name, player]));
-    const player = scoresMap.get(playerName);
-    if (!player) return { status: 'error', message: `プレイヤー ${playerName} が見つかりません。` };
-
-    const state = getRateBonusState(player);
-    let { daily, accumulated, pressCount } = state;
-
-    const penaltyOccurred = Math.random() * 100 < state.total;
-    let delta = 0;
-
-    if (penaltyOccurred) {
-        delta -= RATE_BONUS_PENALTY;
-        // ペナルティを引いたぶんだけ確率も戻す (会員ほど戻りが大きい)
-        if (state.status === 'luxury') accumulated = Math.max(0, accumulated - 8);
-        else if (state.status === 'pro') accumulated = Math.max(0, accumulated - 5);
-        else daily = Math.max(0, daily - 10);
-    } else {
-        delta += state.bonusAmount;
-        daily += 5;
-        if (pressCount >= 1) accumulated += 10;
-    }
-
-    const specialBonusOccurred = !penaltyOccurred && Math.random() * 100 < RATE_BONUS_SPECIAL_PERCENT;
-    if (specialBonusOccurred) delta += RATE_BONUS_SPECIAL;
-    pressCount += 1;
-
-    const beforeRate = normalizeRate(player.score);
-    const newRate = normalizeRate(beforeRate + delta);
-
-    scoresMap.set(playerName, {
-        ...player,
-        score: newRate,
-        lastBonusDate: state.todayJst,
-        dailyProbability: daily,
-        accumulatedProbability: accumulated,
-        dailyPressCount: pressCount,
-        lastBonusTime: new Date().toISOString()
-    });
-
-    const response = await updateAllData({
-        scores: Array.from(scoresMap.values()),
-        rate_history_meta: { source: 'login_bonus', reason: 'ログインボーナス' }
-    });
-
-    if (response.status !== 'success') {
-        return { status: 'error', message: response.message || 'ボーナスの保存に失敗しました。' };
-    }
-
-    return {
-        status: 'success',
-        penaltyOccurred,
-        specialBonusOccurred,
-        bonusAmount: state.bonusAmount,
-        delta: newRate - beforeRate,
-        newRate,
-        daily,
-        accumulated,
-        pressCount,
-        total: clampBonusProbability(daily + accumulated)
-    };
-}
-
-/** ボーナス結果の文言。ホームとマイページで同じ表現を使う */
-function describeRateBonusResult(result) {
-    if (result.penaltyOccurred) {
-        return `⚠️ ボーナス外れ。ペナルティ -${RATE_BONUS_PENALTY}`;
-    }
-    let message = `✅ ボーナス +${result.bonusAmount} を獲得しました！`;
-    if (result.specialBonusOccurred) {
-        message += ` 🎉 特別ボーナス +${RATE_BONUS_SPECIAL}`;
-    }
-    return message;
-}
-
-/** ボタンから浮き上がる増減表示 */
-function getRateBonusFloatText(result) {
-    const delta = toFiniteNumber(result.delta, 0);
-    return `${delta > 0 ? '+' : ''}${delta}`;
-}
-
-/** ボーナス受け取り時の演出。container は position:relative であること */
-function triggerRateBonusAnimation(container, type, floatText) {
-    if (!container) return;
-
-    const animClass = type === 'success' ? 'bonus-animate-success' : 'bonus-animate-penalty';
-    container.classList.remove('bonus-animate-success', 'bonus-animate-penalty');
-    void container.offsetWidth; // reflow で再トリガー
-    container.classList.add(animClass);
-
-    const floatEl = document.createElement('span');
-    floatEl.className = 'bonus-float-text';
-    floatEl.textContent = floatText;
-    floatEl.style.color = type === 'success' ? '#38c172' : '#e74c3c';
-    container.appendChild(floatEl);
-    floatEl.addEventListener('animationend', () => floatEl.remove());
 }
 
 // -----------------------------------------------------------------

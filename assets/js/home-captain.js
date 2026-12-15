@@ -123,18 +123,12 @@
 
     window.qjongCaptain = {
         /** main.js から: ランキング・借金・くじ */
-        update({ scores = [], loans = null, lotteries = [], sportsBets = [] } = {}) {
+        update({ scores = [], loans = null, sportsBets = [] } = {}) {
             state.scores = [...scores];
             state.debts = typeof buildDebtMap === 'function' ? buildDebtMap(loans) : new Map();
-            const now = new Date();
-            state.events = [
-                ...lotteries
-                    .filter(lottery => lottery.status === 'OPEN' && new Date(lottery.purchaseDeadline) > now)
-                    .map(lottery => `宝くじ「${lottery.name}」が出てるぞ！ 買うならマイページへ！`),
-                ...sportsBets
-                    .filter(bet => bet.status === 'OPEN')
-                    .map(bet => `スポーツくじ「${bet.matchName}」が開催中だ！`)
-            ];
+            state.events = sportsBets
+                .filter(bet => bet.status === 'OPEN')
+                .map(bet => `スポーツくじ「${bet.matchName}」が開催中だ！`);
             if (!wrap.hidden) refresh();
         },
         /** main.js から: manaba の未提出課題の数 */

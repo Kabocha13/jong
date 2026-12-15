@@ -4,13 +4,9 @@ const SCORES_CONTAINER = document.getElementById('scores-container');
 // 削除: const TITLES_CONTAINER = document.getElementById('titles-container');
 const LAST_UPDATE_ELEMENT = document.getElementById('last-update');
 const SPORTS_BETS_CONTAINER = document.getElementById('sports-bets-container');
-// ★★★ 新規追加: 宝くじコンテナ要素
-const LOTTERY_LIST_CONTAINER = document.getElementById('lottery-list-container'); 
 const HOME_MANABA_ASSIGNMENT_LIST = document.getElementById('home-manaba-assignment-list');
 const HOME_MANABA_MESSAGE = document.getElementById('home-manaba-message');
 const REFRESH_BUTTON = document.getElementById('refresh-button');
-const HOME_BONUS_BUTTON = document.getElementById('home-bonus-button');
-const DECK_BAR = document.querySelector('.deck-bar');
 
 const EXCLUDED_PLAYERS = [MAHJONG_CPU_NAME];  // CPU席はランキングに出さない (common.js で定義)
 const HOME_RULES_CONTAINER = document.getElementById('home-rules');
@@ -21,12 +17,11 @@ const HOME_MANABA_SYNC_INTERVAL_MS = 60 * 60 * 1000;
  * データを受け取って全セクションを描画する
  */
 function renderWithData(allData, isStale = false) {
-    if (!SCORES_CONTAINER || !SPORTS_BETS_CONTAINER || !LAST_UPDATE_ELEMENT || !LOTTERY_LIST_CONTAINER) return;
+    if (!SCORES_CONTAINER || !SPORTS_BETS_CONTAINER || !LAST_UPDATE_ELEMENT) return;
 
     const rawScores = allData.scores || [];
     homeLatestScores = rawScores;
     const sportsBets = allData.sports_bets || [];
-    const lotteries = allData.lotteries || [];
 
     if (rawScores.length === 0) {
         SCORES_CONTAINER.innerHTML = '<p class="error">データが見つかりませんでした。</p>';
@@ -74,11 +69,9 @@ function renderWithData(allData, isStale = false) {
     SCORES_CONTAINER.innerHTML = html;
 
     renderSportsBets(sportsBets, displayScores);
-    renderLotteries(lotteries);
     renderHomeRules(allData);
-    updateHomeBonusButton(rawScores);
     // 見出しの船長のひとこと (home-captain.js)
-    window.qjongCaptain?.update({ scores: rawScores, loans: allData.loans, lotteries, sportsBets });
+    window.qjongCaptain?.update({ scores: rawScores, loans: allData.loans, sportsBets });
     const timeStr = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
     LAST_UPDATE_ELEMENT.textContent = isStale ? `キャッシュ表示 (更新中...)` : `最終更新: ${timeStr}`;
 }
@@ -125,7 +118,7 @@ function renderHomeRules(allData) {
  * キャッシュから即時描画 → バックグラウンドで最新取得して更新
  */
 async function renderScores() {
-    if (!SCORES_CONTAINER || !SPORTS_BETS_CONTAINER || !LAST_UPDATE_ELEMENT || !LOTTERY_LIST_CONTAINER) return;
+    if (!SCORES_CONTAINER || !SPORTS_BETS_CONTAINER || !LAST_UPDATE_ELEMENT) return;
 
     // 1. キャッシュがあれば即座に描画 (ローディング表示なし)
     const cached = localStorage.getItem(LS_DATA_KEY);
@@ -138,7 +131,6 @@ async function renderScores() {
     } else {
         SCORES_CONTAINER.innerHTML = loadingSkeletonHtml(3, 'ランキングを読み込み中');
         SPORTS_BETS_CONTAINER.innerHTML = loadingSkeletonHtml(1, 'くじデータを読み込み中');
-        LOTTERY_LIST_CONTAINER.innerHTML = loadingSkeletonHtml(1, '宝くじデータを読み込み中');
     }
 
     // 2. 最新データを取得して更新
@@ -268,94 +260,6 @@ function renderHomeManabaAssignmentTable(record) {
 }
 
 /**
- * ★★★ 修正: 開催中の宝くじを描画する関数 (当選情報の表を追加) ★★★
- * @param {Array<Object>} lotteries - lotteriesデータ
- */
-function renderLotteries(lotteries) {
-    if (!LOTTERY_LIST_CONTAINER) return; 
-
-    const now = new Date();
-    // OPEN状態で、購入締切がまだ来ていない宝くじのみを表示
-    const openLotteries = lotteries.filter(l => 
-        l.status === 'OPEN' && new Date(l.purchaseDeadline) > now
-    );
-    
-    if (openLotteries.length === 0) {
-        LOTTERY_LIST_CONTAINER.innerHTML = '<p class="info-text">現在、購入可能な宝くじはありません。</p>';
-        return;
-    }
-
-    // スポーツくじと同じデザインのグリッドを使用
-    let html = '<div class="bet-grid">'; 
-
-    openLotteries.forEach(l => {
-        const deadline = new Date(l.purchaseDeadline);
-        const announceDate = new Date(l.resultAnnounceDate);
-
-        // 締切と発表日のフォーマット
-        const formattedDeadline = deadline.toLocaleDateString('ja-JP', { month: '2-digit', day: '2-digit' }) + ' ' + 
-                                  deadline.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
-        const formattedAnnounce = announceDate.toLocaleDateString('ja-JP', { month: '2-digit', day: '2-digit' });
-
-        // 当選情報の表を作成
-        let prizesTable = '<table class="lottery-prize-table">';
-        prizesTable += '<thead><tr><th>等級</th><th>レート</th><th>確率</th></tr></thead>';
-        prizesTable += '<tbody>';
-        
-        let totalProbability = 0;
-
-        l.prizes.sort((a, b) => a.rank - b.rank); // ランク順にソート
-
-        l.prizes.forEach(p => {
-            prizesTable += `
-                <tr>
-                    <td>${p.rank}等</td>
-                    <td>${formatRate(p.amount)}</td>
-                    <td>${(p.probability * 100).toFixed(3)} %</td>
-                </tr>
-            `;
-            totalProbability += p.probability;
-        });
-        
-        // ハズレの確率を計算
-        const lossProbability = Math.max(0, 1.0 - totalProbability);
-        
-        prizesTable += `
-            <tr style="background-color: #f8d7da;">
-                <td>ハズレ</td>
-                <td>0</td>
-                <td>${(lossProbability * 100).toFixed(3)} %</td>
-            </tr>
-        `;
-        
-        prizesTable += '</tbody></table>';
-
-        // ★★★ 修正箇所: チケット総枚数の計算 (集約型データに対応) ★★★
-        const totalTickets = l.tickets.reduce((sum, t) => sum + (t.count || 1), 0);
-
-        html += `
-            <div class="bet-tile lottery-tile status-open">
-                <h4>🎟️ ${l.name} (#${l.lotteryId})</h4>
-                <div class="odds-info-display">
-                    <p class="bet-deadline">価格: <strong>${formatRate(l.ticketPrice)} レート/枚</strong></p>
-                    <p class="bet-deadline">購入締切: ${formattedDeadline}</p>
-                    <p class="bet-deadline">発表日: ${formattedAnnounce}</p>
-                </div>
-                <!-- 当選概要の表 -->
-                <div class="my-wager-text" style="font-weight: bold; border-left-color: var(--color-accent); background-color: #fffae6; padding: 10px;">
-                    <p style="margin-top: 0; margin-bottom: 5px;">🏆 当選詳細</p>
-                    ${prizesTable}
-                </div>
-                <p class="total-wager-text">総購入枚数: ${totalTickets} 枚</p>
-            </div>
-        `;
-    });
-    
-    html += '</div>';
-    LOTTERY_LIST_CONTAINER.innerHTML = html;
-}
-
-/**
  * スポーツくじのタイルを描画する関数
  * @param {Array<Object>} sportsBets - sports_betsデータ
  * @param {Array<Object>} displayScores - ランキングに表示されているプレイヤーのスコア
@@ -431,79 +335,6 @@ function renderSportsBets(sportsBets, displayScores) {
     html += '</div>';
     SPORTS_BETS_CONTAINER.innerHTML = html;
 }
-
-
-// -----------------------------------------------------------------
-// ログインボーナス (デッキバー)
-//   マイページと同じ共通処理を呼ぶので、どちらから押しても挙動は同じ。
-// -----------------------------------------------------------------
-
-let homeBonusPlayer = null;
-
-function updateHomeBonusButton(scores) {
-    if (!HOME_BONUS_BUTTON) return;
-
-    const loginName = localStorage.getItem('authUsername') || '';
-    homeBonusPlayer = loginName ? (scores || []).find(p => p.name === loginName) || null : null;
-    renderHomeBonusLabel();
-}
-
-/**
- * ペナルティ確率はボタン本体に出す。
- * スマホではツールチップが開けず、押すまで危険度が分からないため。
- */
-function renderHomeBonusLabel() {
-    if (!HOME_BONUS_BUTTON) return;
-
-    if (!homeBonusPlayer) {
-        // 未ログインでも枠は残して、押せない理由が分かるようにする
-        HOME_BONUS_BUTTON.hidden = false;
-        HOME_BONUS_BUTTON.disabled = true;
-        HOME_BONUS_BUTTON.textContent = '未ログイン';
-        HOME_BONUS_BUTTON.title = 'マイページでログインするとログインボーナスを受け取れます。';
-        return;
-    }
-
-    const state = getRateBonusState(homeBonusPlayer);
-    HOME_BONUS_BUTTON.hidden = false;
-    HOME_BONUS_BUTTON.disabled = false;
-    HOME_BONUS_BUTTON.textContent = `ログボ ペナ${Math.round(state.total)}%`;
-    HOME_BONUS_BUTTON.title = `${state.memberLabel}会員 / 当たり +${state.bonusAmount} / 外れ -${RATE_BONUS_PENALTY}`;
-}
-
-HOME_BONUS_BUTTON?.addEventListener('click', async () => {
-    if (!homeBonusPlayer) return;
-
-    const playerName = homeBonusPlayer.name;
-    HOME_BONUS_BUTTON.disabled = true;
-    HOME_BONUS_BUTTON.setAttribute('aria-busy', 'true');
-    HOME_BONUS_BUTTON.textContent = '受取中…';
-
-    try {
-        if (!await ensureHomeFirebaseLogin()) {
-            showToast('マイページでログインするとボーナスを受け取れます。', 'error');
-            return;
-        }
-
-        const result = await claimRateBonus(playerName);
-        if (result.status !== 'success') {
-            showToast(`❌ ${result.message}`, 'error');
-            return;
-        }
-
-        triggerRateBonusAnimation(DECK_BAR, result.penaltyOccurred ? 'penalty' : 'success', getRateBonusFloatText(result));
-        showToast(describeRateBonusResult(result), result.penaltyOccurred ? 'error' : 'success');
-        await renderScores();
-    } catch (error) {
-        console.error('ボーナス受け取り中にエラー:', error);
-        showToast(`❌ サーバーエラー: ${error.message}`, 'error');
-    } finally {
-        HOME_BONUS_BUTTON.disabled = false;
-        HOME_BONUS_BUTTON.removeAttribute('aria-busy');
-        // 押すとペナルティ確率が上がるので、ラベルは最新の状態から引き直す
-        renderHomeBonusLabel();
-    }
-});
 
 
 async function renderHomePage() {

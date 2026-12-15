@@ -193,24 +193,6 @@ html.special-theme .my-wager-text {
 }
 
 /* ============================================================
-   宝くじ当選表
-   ============================================================ */
-html.special-theme .lottery-prize-table th {
-    background-color: var(--color-indigo);
-    color: #eef7ff;
-}
-
-html.special-theme .lottery-prize-table td {
-    border-bottom-color: rgba(82, 139, 186, 0.12);
-    color: #31465e;
-}
-
-html.special-theme .lottery-prize-table tr:last-child td {
-    background-color: rgba(143, 110, 213, 0.1);
-    color: #6f55b7;
-}
-
-/* ============================================================
    メッセージ
    ============================================================ */
 html.special-theme .message.success {
