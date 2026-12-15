@@ -44,8 +44,8 @@
 /* 定型句・話題 */
 .en-inline-form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
 .en-inline-form input, .en-inline-form select { flex: 1 1 200px; min-width: 0; }
-.en-phrases, .en-task-list, .en-log, .en-pairs { list-style: none; padding: 0; margin: 6px 0; }
-.en-phrases li, .en-task-list li, .en-log li, .en-pairs li { padding: 6px 0; border-bottom: 1px dashed rgba(43, 30, 16, 0.18); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.en-phrases, .en-task-list, .en-log { list-style: none; padding: 0; margin: 6px 0; }
+.en-phrases li, .en-task-list li, .en-log li { padding: 6px 0; border-bottom: 1px dashed rgba(43, 30, 16, 0.18); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .en-phrase-text { flex: 1 1 auto; }
 .en-task-list li.locked { opacity: 0.5; }
 .en-stars { color: var(--brass); letter-spacing: 1px; }
@@ -110,3 +110,9 @@
 /* 練習でもらえるレート (64.2〜) */
 .en-rate-today { margin: 0.4em 0; }
 .en-rate-got strong { font-size: 1.3em; color: var(--ok); }
+
+/* 定型句クイズ (64.3〜) */
+.en-quiz-start { margin: 8px 0; }
+.en-quiz-cue { font-size: 1.3em; font-weight: 700; margin: 12px 0; }
+.en-quiz-input { width: 100%; box-sizing: border-box; margin: 8px 0; }
+.en-quiz-answer { font-size: 1.15em; }
