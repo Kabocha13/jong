@@ -92,11 +92,11 @@ function renderHomeRules(allData) {
             value: `${reversionPercent}%${flat > 0 ? ` + ${formatRate(flat)}` : ''}`,
             note: `毎日 0:05 に基準 ${formatRate(baseline)} との差 × ${reversionPercent}%${flat > 0 ? ` + ${formatRate(flat)}` : ''} だけ基準へ寄せる (高い人は下がり、低い人は上がる)`
         },
-        {
+        ...(CLASS_FEATURES_ENABLED ? [{
             label: '出席の表示条件',
             value: `${formatRate(attendanceMinRate)} 以上`,
             note: 'レートがこれ未満だと出席登録ボタンと出席通知が出ない'
-        },
+        }] : []),
         {
             label: '貸し出しの利率',
             value: `1日 ${formatLoanInterestRate(loanSettings.interestRate)}`,
@@ -450,6 +450,9 @@ loadCafeteriaMenu();
 
 // 出席登録ボタン
 (function () {
+    // 授業期間でなければ出さない (common.js のスイッチ)
+    if (!CLASS_FEATURES_ENABLED) return;
+
     // 曜日(1=月〜4=木) → 授業スケジュール
     // 同じ授業が連続する時限は1コマに結合して記載（例: 6〜9限 = 14:00〜18:00）
     // 津田沼キャンパス: 1限 09:00 / 2限 10:00 / 3限 11:00 / 4限 12:00 / 5限 13:00

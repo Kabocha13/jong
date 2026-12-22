@@ -7,7 +7,8 @@
 
 (function () {
     const LOAN_SECTION = document.getElementById('loan-section');
-    const NOTIFICATION_SECTION = document.getElementById('notification-section');
+    // 通知は授業期間だけ使う (common.js の CLASS_FEATURES_ENABLED)。使わない間は欄が隠れているので触らない
+    const NOTIFICATION_SECTION = CLASS_FEATURES_ENABLED ? document.getElementById('notification-section') : null;
     const PANELS = [LOAN_SECTION, NOTIFICATION_SECTION].filter(Boolean);
     if (!PANELS.length) return;
 
@@ -576,7 +577,7 @@
      * ページを開いている間に届いた通知も firebase-messaging-sw.js が端末の通知として出す
      */
     async function refreshPushRegistration() {
-        if (!ENABLE_NOTIFICATIONS_BUTTON) return;
+        if (!CLASS_FEATURES_ENABLED || !ENABLE_NOTIFICATIONS_BUTTON) return;
         if (!isPushNotificationSupported()) {
             ENABLE_NOTIFICATIONS_BUTTON.textContent = NOTIFICATION_DEFAULT_LABEL;
             return;

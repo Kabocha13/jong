@@ -17,6 +17,12 @@ const RATE_REVERSION_FLAT_DEFAULT = 10;      // 割合ぶんに上乗せする�
 // 出席登録ボタンと出席通知を出すレートの下限 (settings/app の attendance_min_rate。管理画面で変えられる)。
 // 無いときの既定値は functions/index.js の ATTENDANCE_MIN_RATE_DEFAULT と揃えること
 const ATTENDANCE_MIN_RATE_DEFAULT = 3000;
+// 授業期間だけ使う機能 (出席登録・プッシュ通知) のスイッチ。授業が終わっている間は false で、画面には何も出さない。
+// 次の授業が始まったら true にし、functions/index.js の CLASS_FEATURES_ENABLED も同じ値にして functions, hosting をデプロイする。
+// 時間割 (main.js と functions/index.js の ATTENDANCE_SCHEDULE など) もそのときに直す
+const CLASS_FEATURES_ENABLED = false;
+// HTML では data-class-feature を付けた欄を hidden にしてあり、true のときだけここで出す
+document.querySelectorAll('[data-class-feature]').forEach(element => { element.hidden = !CLASS_FEATURES_ENABLED; });
 // CPUを入れて打ったとき用の仮想プレイヤー。麻雀の結果入力でだけ選べる席で、
 // レートは常に基準レート(3000)に固定する。勝っても負けても本人のレートは動かさず、
 // 卓平均レートの計算にもこの3000をそのまま使うので、実プレイヤーのレートを吸わない。

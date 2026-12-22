@@ -1,4 +1,4 @@
-# jong　　Ver64.4
+# jong　　Ver64.5
 
 **1.1** 出席簡易化アプリリリース
 
@@ -587,3 +587,5 @@ iOS アプリは `app/` (Capacitor。中身は本番のサイト https://q-jong.
 **64.3** 英語タブのペア回を廃止し、定型句クイズを追加した。定型句帳の「定型句クイズ (5問・2〜3分)」で、保存した句を日本語 (AI が句ごとに1回だけ作る。AI 未設定なら頭文字のヒント) を見て英語で言う (声か入力)。句ごとに箱0〜4を持ち、正解で次の箱・不正解で箱0、間隔 0・1・3・7・21日が過ぎた句を箱の小さい順に出す。正解1問 2 XP (XP が付くのは1日3回まで。レートは 64.2 のとおり XP の2倍)。英語力には反映しない。計算は functions/english.js (startQuiz・answerQuiz・quizPick・quizCorrect)、日本語は functions/english-ai.js の glossPhrases、Cloud Function english の操作は quizStart / quizAnswer。ペア回の操作 (pairCreate など)・PAIR_TASKS・画面を消した (english_pairs は rules で読み書き禁止のまま)。設計書は 5.7 を書き換え。デプロイは functions, hosting (functions を先に)
 
 **64.4** 英語タブで AI の使い方を3つ増やした。(1) 練習の事後フィードバックで指摘された誤りの正しい形を「直す表現」(english_state の fixes。同じ形は1つ・最大200) として残し、定型句クイズに混ぜる (前に言った誤りの文を見て正しく言い直す。ヒントに文法の説明と頭文字)。(2) 指摘ごとに日本語1〜2文の文法の説明 (なぜその形になるかの決まり) を付けて表示する。(3) 今日の練習の下に「3分の会話 (AI)」を追加。AI が相手役の雑談で、誤りは指摘せず正しい形で言い直して返し、終わったら言い直した箇所を一覧にして直す表現に入れる。発言3回以上で 10 XP (XP が付くのは1日3回まで)。AI 未設定のときは出さない。Cloud Function english の操作は chatStart / chatTurn / chatEnd、AI は functions/english-ai.js の chatTurn。設計書は 5.5・5.7 を更新、5.9 を追加。デプロイは functions, hosting (functions を先に)
+
+**64.5** 授業が終わったので、出席登録と通知を使えないようにした (来年も使うので、コードも設定も消していない)。スイッチは assets/js/common.js と functions/index.js の CLASS_FEATURES_ENABLED (2か所とも同じ値にする)。false の間は、ホームの出席登録ボタン・「いまのルール」の出席の表示条件・「🔔 通知」と、管理画面の「📋 出席登録の表示設定」を出さず、出席通知と manaba の締切通知も送らない。manaba 未提出課題の欄はそのまま。表示するユーザー・レートの下限・通知先の端末 (push_tokens) は残る。来年戻すときは、2か所を true にし、時間割 (assets/js/main.js と functions/index.js の ATTENDANCE_SCHEDULE・ATTENDANCE_USER_OVERRIDES・ATTENDANCE_USER_CLASSES) を新しいものに直して functions, hosting をデプロイする。デプロイは functions, hosting
