@@ -1177,6 +1177,11 @@ async function syncManabaCredentialDoc(credentialDoc) {
 // manaba締切プッシュ通知 (締切2日前)
 // ------------------------------------------------------------------
 
+// 授業期間だけ使う機能 (manaba の締切通知・出席通知) のスイッチ。false の間は定期実行されても何も送らずに終わる。
+// 関数・通知先 (push_tokens)・出席の表示設定は残すので、次の授業が始まったら true にするだけで戻る。
+// assets/js/common.js の CLASS_FEATURES_ENABLED と同じ値にすること
+const CLASS_FEATURES_ENABLED = false;
+
 const MANABA_REMINDER_DAYS_BEFORE = 2;
 const APP_URL = 'https://q-jong.web.app/';
 
@@ -1267,6 +1272,8 @@ export const sendManabaDeadlineReminders = onSchedule({
   timeZone: 'Asia/Tokyo',
   timeoutSeconds: 300
 }, async () => {
+  if (!CLASS_FEATURES_ENABLED) return;
+
   const tokensSnapshot = await db.collection('push_tokens').get();
   if (tokensSnapshot.empty) {
     console.log('sendManabaDeadlineReminders: 通知先トークンがないためスキップしました。');
@@ -1499,6 +1506,8 @@ export const sendAttendanceNotices = onSchedule({
   timeZone: 'Asia/Tokyo',
   timeoutSeconds: 120
 }, async () => {
+  if (!CLASS_FEATURES_ENABLED) return;
+
   const { dow, minutes } = getJstDayAndMinutes();
   const isStartingNow = slot => slot.day === undefined || slot.day === dow
     ? Math.abs(minutes - attendanceToMinutes(slot.start)) <= ATTENDANCE_NOTICE_WINDOW_MINUTES
