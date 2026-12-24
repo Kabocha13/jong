@@ -755,7 +755,8 @@ if (UNDERGROUND_SETTINGS_FORM) {
 }
 
 // --- ビンゴ (62.0〜12/25) ---
-// 「1マス引く」は確認なしですぐ引く (Cloud Function bingoAdmin の draw)。自動の抽選の間隔はサーバーが計算し直す
+// 「1マス引く」は確認なしですぐ引く (Cloud Function bingoAdmin の draw)。自動の抽選の間隔はサーバーが計算し直す。
+// 自動の 150球が終わったあとも、1〜300 を全部引くまで引ける (64.6〜)
 const BINGO_ADMIN_STATUS = document.getElementById('bingo-admin-status');
 const BINGO_ADMIN_DRAW = document.getElementById('bingo-admin-draw');
 
@@ -781,7 +782,7 @@ function renderBingoAdminStatus(bingo) {
     const interval = bingo.intervalMs ? `${Math.round(bingo.intervalMs / 60000).toLocaleString('ja-JP')}分ごと` : '—';
     const next = bingo.nextDrawAt ? new Date(bingo.nextDrawAt).toLocaleString('ja-JP') : '引き終えました';
     BINGO_ADMIN_STATUS.textContent = `引いた球: ${draws.length} / ${bingo.target} (うちマスター ${masters}) / 最後: ${last ? `${last.n} (${new Date(last.at).toLocaleString('ja-JP')})` : 'まだ'} / 次の自動抽選: ${next} (9:00〜24:00 のあいだ、いまの間隔 ${interval}) / 参加 ${bingo.players || 0}人`;
-    if (BINGO_ADMIN_DRAW) BINGO_ADMIN_DRAW.disabled = draws.length >= bingo.target || Boolean(bingo.closed);
+    if (BINGO_ADMIN_DRAW) BINGO_ADMIN_DRAW.disabled = draws.length >= bingo.max || Boolean(bingo.closed);
 }
 
 async function loadBingoAdmin() {

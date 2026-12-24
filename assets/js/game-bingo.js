@@ -26,7 +26,7 @@ const BINGO_POLL_MS = 20000;
 const BINGO_SEEN_KEY = 'bingoSeenDraws';
 const BINGO_ANIMATE_MAX = 5;   // 1回に演出する球の数 (それより多い分はまとめて開く)
 const BINGO_STYLES = ['cannon', 'kraken', 'chest', 'present', 'bottle'];
-const BINGO_MILESTONES = { 50: ['50球突破', '宝の海の、まだ序の口'], 75: ['折り返し', '150球の半分を引き揚げた'], 100: ['残り50球', '帆を張れ、聖夜はすぐそこ'], 150: ['全150球', 'すべての宝が引き揚げられた'] };
+const BINGO_MILESTONES = { 50: ['50球突破', '宝の海の、まだ序の口'], 75: ['折り返し', '150球の半分を引き揚げた'], 100: ['残り50球', '帆を張れ、聖夜はすぐそこ'], 150: ['150球達成', 'ここからは船長が1球ずつ引き揚げる'] };
 
 const bingo = {
     data: null,          // サーバーの公開の形 (publicBingo)
@@ -137,7 +137,7 @@ function renderBingoTile() {
     const live = el('bg-tile-live');
     if (!live || !bingo.data) return;
     const count = bingo.data.draws.length;
-    const next = bingo.data.nextDrawAt ? ` · 次 ${formatBingoTime(bingo.data.nextDrawAt)}` : ' · 抽選終了';
+    const next = bingo.data.nextDrawAt ? ` · 次 ${formatBingoTime(bingo.data.nextDrawAt)}` : ' · 自動抽選は終了';
     live.textContent = `${count}/${bingo.data.target}球${next}`;
 }
 
@@ -298,9 +298,9 @@ function renderBingo() {
     const bar = el('bg-gauge-bar');
     const length = 2 * Math.PI * 52;
     bar.style.strokeDasharray = `${length}`;
-    bar.style.strokeDashoffset = `${length * (1 - bingo.shown / data.target)}`;
+    bar.style.strokeDashoffset = `${length * (1 - Math.min(1, bingo.shown / data.target))}`;
     el('bg-sub').textContent = draws.length >= data.target
-        ? `${data.target}球すべて引き終えました · 12/25 まで公開`
+        ? `${data.target}球の自動抽選は終了 · ここからは船長 (マスター) が1球ずつ引く · 12/25 まで公開 · 1ライン +${bingo.reward.toLocaleString('ja-JP')}`
         : `12/23 23:59 までに ${data.target}球 · 抽選は 9:00〜24:00 · いまの間隔 ${formatBingoInterval(data.intervalMs)} · 1ライン +${bingo.reward.toLocaleString('ja-JP')}`;
     const latest = shownDraws[shownDraws.length - 1];
     setBingoBall(el('bg-latest-ball'), latest);
@@ -365,7 +365,7 @@ function renderBingoClock() {
     const room = el('bingo-view');
     if (!next) {
         clock.textContent = 'COMPLETE';
-        el('bg-next-at').textContent = '全150球を引き終えました';
+        el('bg-next-at').textContent = '自動の抽選は終了 · 次は船長が引く';
         clock.classList.remove('is-soon');
         room.classList.remove('is-tense');
         hideBingoCountdown();
