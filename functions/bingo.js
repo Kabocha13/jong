@@ -3,6 +3,7 @@
 //   カードは 10×10。1〜300 からその人だけの 96個を被りなしで並べ、真ん中の 2×2 (4マス) はフリー (はじめから開いている)。
 //   カードは最初に開いたときに1回だけ作り、そのあと作り直さない (ビンゴしても誰のカードもリセットしない)。
 //   抽選は 1〜300 から被りなしで、12/23 23:59 (JST) までに合わせて 150個。
+//   150個のあとは自動では引かず、マスターだけが公開の終わりまで1つずつ引ける (64.6〜。1〜300 を全部引くまで)。
 //   自動抽選は 9:00〜24:00 (JST) だけ (62.2〜)。その時間だけを数えて、
 //   次の抽選の時刻 = 最後の抽選 + (締め切り − 最後の抽選) ÷ 残りの個数。マスターが引いたときも最後の抽選になるので、
 //   そのたびに残りの間隔が計算し直される (マスターが引いたぶん、自動の間隔が広がる)。
@@ -121,10 +122,10 @@ export function advanceBingo(state, nowMs, randomInt) {
   return count;
 }
 
-/** マスターが1つ引く (確認なし)。先に時刻の来た自動抽選を済ませる */
+/** マスターが1つ引く (確認なし)。先に時刻の来た自動抽選を済ませる。自動の 150個が終わったあとも引ける */
 export function masterDrawBingo(state, nowMs, randomInt) {
   advanceBingo(state, nowMs, randomInt);
-  if ((state.draws || []).length >= BINGO_TARGET) throw new BingoError(409, `もう ${BINGO_TARGET}個を引き終えています。`);
+  if ((state.draws || []).length >= BINGO_MAX) throw new BingoError(409, `もう ${BINGO_MAX}個を全部引き終えています。`);
   return drawOne(state, nowMs, 'master', randomInt);
 }
 

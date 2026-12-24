@@ -3414,7 +3414,7 @@ async function gapporiTableAction(uid, username, mutate) {
 //   抽選の様子 (引いた数・次の抽選の時刻・番付) は bingo_public/main (誰でも読める)、
 //   人ごとのカード (10×10。1〜300 から 96個) は bingo_cards/{uid} (Cloud Functions だけ) に置く。
 //   自動抽選は、画面を開いた人の読み込みと10分ごとの定期処理で、時刻が来ていれば引く (引いた時刻は予定の時刻)。
-//   マスターは管理画面から1つ引ける (bingoAdmin の draw)。そのたびに残りの間隔を計算し直す。
+//   マスターは管理画面から1つ引ける (bingoAdmin の draw)。そのたびに残りの間隔を計算し直す。150球のあとも引ける (64.6〜)。
 //   ラインが1本そろうごとにレート +BINGO_LINE_REWARD (62.1〜)。カードの paidLines に払った本数を持ち、
 //   抽選のあとに「そろった本数 − 払った本数」をその人のトランザクションで払う (二重に払わない)。増減ログは source 'bingo'。
 // -----------------------------------------------------------------
@@ -3447,8 +3447,9 @@ async function runBingo(mutate = () => false) {
       paidLines: Number(doc.data().paidLines) || 0
     }]));
     let changed = !stateDoc.exists;
-    if (mutate(state, cards, nowMs, transaction)) changed = true;
+    // mutate より前に数える (マスターが引いた球も drew に入れて、そろったラインをその場で払う)
     const before = (state.draws || []).length;
+    if (mutate(state, cards, nowMs, transaction)) changed = true;
     if (advanceBingo(state, nowMs, casinoRandom) > 0) changed = true;
     drew = (state.draws || []).length - before;
     if (changed) {
