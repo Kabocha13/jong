@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <script src="assets/js/no-zoom.js?v=65.0"></script>
+    <meta name="theme-color" content="#060d16">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Q-Jong">
+    <title>言語化 | Q-Jong</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="assets/icon.png?v=2" sizes="1024x1024">
+    <link rel="icon" type="image/png" href="assets/icon.png?v=2">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pirata+One&family=IM+Fell+English:ital@0;1&family=EB+Garamond:wght@400;500;600;700;800&family=Zen+Antique&family=Shippori+Mincho:wght@400;600;700;800&display=swap">
+    <link rel="stylesheet" href="assets/css/style.css?v=65.0">
+    <link rel="stylesheet" href="assets/css/learn.css?v=65.0">
+    <link rel="stylesheet" href="assets/css/verbal.css?v=65.0">
+</head>
+<body class="vb-page">
+    <header class="hero hero-compact">
+        <div class="hero-scene" aria-hidden="true"></div>
+        <div class="hero-veil" aria-hidden="true"></div>
+        <div id="vb-float" class="vb-float" aria-hidden="true"></div>
+        <div class="hero-inner">
+            <h1>言語化</h1>
+        </div>
+    </header>
+
+    <main id="main-content">
+        <nav class="study-nav" aria-label="学習の切り替え">
+            <a href="english.html">英会話</a>
+            <a href="verbal.html" aria-current="page">言語化</a>
+        </nav>
+
+        <div id="vb-loading" class="vb-loading">読み込み中…</div>
+
+        <section id="vb-guest" class="tool-box" hidden>
+            <h2>ログインが必要です</h2>
+            <p>練習の記録は人ごとに残すので、マイページでログインしてから開いてください。</p>
+            <a class="action-button w-auto" href="mypage.html">マイページへ</a>
+        </section>
+
+        <!-- ホーム -->
+        <div id="vb-home" class="vb-home" hidden>
+            <section class="tool-box vb-today" id="vb-today" aria-label="今日の練習"></section>
+
+            <section class="tool-box vb-area-reader">
+                <h2>読み手になる</h2>
+                <div id="vb-reader"></div>
+            </section>
+
+            <section class="tool-box vb-area-words">
+                <h2>言葉クイズ</h2>
+                <div id="vb-quiz"></div>
+                <details class="vb-details">
+                    <summary id="vb-word-count">言葉帳</summary>
+                    <ul id="vb-words" class="vb-list"></ul>
+                    <form id="vb-word-form" class="vb-form">
+                        <div><label for="vb-word">言葉</label><input type="text" id="vb-word" name="word" maxlength="20" required autocomplete="off"></div>
+                        <div><label for="vb-yomi">読み</label><input type="text" id="vb-yomi" name="yomi" maxlength="30" autocomplete="off"></div>
+                        <div><label for="vb-mean">意味 (その言葉を使わずに)</label><input type="text" id="vb-mean" name="mean" maxlength="60" required autocomplete="off"></div>
+                        <div><label for="vb-scene">使う場面の文</label><input type="text" id="vb-scene" name="scene" maxlength="80" autocomplete="off"></div>
+                        <button type="submit" class="action-button w-auto secondary-button">言葉帳に入れる</button>
+                    </form>
+                </details>
+            </section>
+
+            <div class="vb-col is-wide">
+                <section class="tool-box vb-area-power">
+                    <h2>言語化力</h2>
+                    <div id="vb-power"></div>
+                    <details class="vb-details">
+                        <summary>言語化力とは</summary>
+                        <p>初めてのお題で書いた1回目の文が、どれだけ読み手に伝わったかで決まる目安です。上がりも下がりもします。書き直しや二度目のお題では動きません。ほかの人との順位は出しません。</p>
+                    </details>
+                </section>
+
+                <section class="tool-box vb-area-log">
+                    <h2>記録</h2>
+                    <ul id="vb-log" class="vb-list vb-log"></ul>
+                </section>
+            </div>
+
+            <div class="vb-col">
+                <section class="tool-box vb-area-progress">
+                    <h2>続けた記録</h2>
+                    <div id="vb-progress"></div>
+                </section>
+
+                <section class="tool-box vb-area-more">
+                    <h2>設定</h2>
+                    <form id="vb-settings" class="vb-form vb-form-row">
+                        <div><label for="vb-goal">週の目標 (回)</label><input type="number" id="vb-goal" min="2" max="7" step="1" required></div>
+                        <button type="submit" class="action-button w-auto secondary-button">保存</button>
+                    </form>
+                    <p id="vb-ai" class="vb-muted"></p>
+                    <p class="vb-muted">書いた文は、読み手役の AI (Claude) に送ります。名前は送りません。図形と気持ちの文は、終わると残しません。</p>
+                    <details class="vb-details">
+                        <summary>この練習の根拠</summary>
+                        <ul class="vb-plain">
+                            <li>型を知り、書いて、直す: <a href="https://doi.org/10.1007/s11145-024-10539-2" target="_blank" rel="noopener">作文指導の再分析 (2024)</a></li>
+                            <li>読み手にどう伝わったかを見る: <a href="https://doi.org/10.1080/01690969208409378" target="_blank" rel="noopener">Traxler・Gernsbacher (1992)</a></li>
+                            <li>読み手の役をやってみる: <a href="https://doi.org/10.1080/01690969308406958" target="_blank" rel="noopener">同 (1993)</a></li>
+                            <li>字数を絞って選ぶ: <a href="https://www.jstage.jst.go.jp/article/jjep1953/53/1/53_62/_article/-char/ja" target="_blank" rel="noopener">崎濱 (2005)</a></li>
+                        </ul>
+                        <p class="vb-muted">多くは学校の作文や実験室の課題の結果です。大人の言語化がまるごと伸びると確かめた研究は、見つかっていません。</p>
+                    </details>
+                </section>
+            </div>
+        </div>
+
+        <!-- 練習中 -->
+        <section id="vb-run" class="tool-box vb-run" hidden></section>
+    </main>
+
+    <footer>
+        <nav class="footer-nav" aria-label="メインメニュー">
+            <a href="index.html"  class="input-link"><span class="nav-icon" data-icon="home" aria-hidden="true"></span><span>ホーム</span></a>
+            <a href="game.html"   class="input-link"><span class="nav-icon" data-icon="game" aria-hidden="true"></span><span>ゲーム</span></a>
+            <a href="learn.html" class="input-link" aria-current="page"><span class="nav-icon" data-icon="learn" aria-hidden="true"></span><span>学習</span></a>
+            <a href="admin.html" class="input-link" data-master-only hidden><span class="nav-icon" data-icon="admin" aria-hidden="true"></span><span>管理</span></a>
+        </nav>
+    </footer>
+
+    <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
+    <script src="assets/js/firebase-config.js?v=65.0"></script>
+    <script src="assets/js/common.js?v=65.0"></script>
+    <script type="module" src="assets/js/verbal.js?v=65.0"></script>
+</body>
+</html>

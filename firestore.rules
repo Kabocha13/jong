@@ -123,6 +123,16 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // 言語化 (65.0〜) の人ごとの記録と、ほかの人に読んでもらう文。記録には途中のお題の答えと本人の文、
+    // 文には書いた人の uid と読んだ人の答えが入っているので、Cloud Functions (verbal) だけが読み書きする
+    match /verbal_state/{uid} {
+      allow read, write: if false;
+    }
+
+    match /verbal_posts/{postId} {
+      allow read, write: if false;
+    }
+
     match /underground/{playerId} {
       allow read, write: if false;
     }

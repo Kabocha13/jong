@@ -152,10 +152,39 @@ import {
   startChat,
   recordChatTurn,
   finishChat,
-  requireChat
+  rateToday as studyRateToday,
+  requireChat,
+  RATE_DAILY_CAP as STUDY_RATE_DAILY_CAP
 } from './english.js';
 import { SCENES as ENGLISH_SCENES } from './english-tasks.js';
 import { ERROR_TYPES, aiEnabled, annotateUtterance, chatTurn, draftTask, feedbackFor, glossPhrases, roleplayTurn } from './english-ai.js';
+import {
+  POSTS_KEPT,
+  POST_DAYS,
+  VerbalError,
+  answerQuiz as answerVerbalQuiz,
+  answerReading,
+  claimOther,
+  deleteWord,
+  finishSession as finishVerbalSession,
+  goalOf as verbalGoalOf,
+  normalizeVerbalState,
+  postOf,
+  prepareAttempt,
+  publicPost,
+  readPost,
+  readablePosts,
+  recordAttempt,
+  recordSelfCheck,
+  requireSession as requireVerbalSession,
+  saveWord,
+  skipSecond,
+  startQuiz as startVerbalQuiz,
+  startReading,
+  startSession as startVerbalSession,
+  statusView as verbalStatusView
+} from './verbal.js';
+import { coachText, readText } from './verbal-ai.js';
 
 const app = admin.initializeApp();
 const db = getFirestore(app, 'q-jong');
@@ -372,7 +401,8 @@ const RATE_CHART_MERGED_SOURCES = new Map([
   [UNDERGROUND_WORK_SOURCE, (count, delta) => `船底の仕分け (${signed(delta)})`],
   ['underground_chinchiro', (count, delta) => `船底チンチロ ${count}勝 (${signed(delta)})`],
   // 英会話は 63.2 で廃止したが、グラフの期間に残っている分のために置いておく
-  ['english', (count, delta) => `英会話 (${signed(delta)})`]
+  ['english', (count, delta) => `英会話 (${signed(delta)})`],
+  ['verbal', (count, delta) => `言語化 (${signed(delta)})`]
 ]);
 
 /** カジノの同じ回の出来事の理由。1人ならその人の増減ログの理由、2人以上なら「ブラックジャック (3人)」 */
@@ -4029,6 +4059,7 @@ export const syncManabaNow = onRequest({ region: 'asia-northeast1' }, async (req
 //   LLM の呼び出しは遅いのでトランザクションの外で行い、結果だけをトランザクションで書く。
 // -----------------------------------------------------------------
 const ENGLISH_STATE = 'english_state';
+const VERBAL_STATE = 'verbal_state';   // 言語化 (65.0〜) の記録。使うのはこの下の「言語化」
 const RECORDING_KEEP_DAYS = 180;
 
 function englishStateRef(uid) {
@@ -4040,30 +4071,53 @@ async function readEnglish(uid, username) {
   return normalizeEnglishState(doc.exists ? doc.data() : null, username, Date.now());
 }
 
-/** 1回の操作を記録に書く。step(state, nowMs) が返したものを payload として返す */
-async function runEnglishStep(uid, username, step) {
+// 学習タブの2つの練習 (英会話・言語化)。XP で払うレートの1日の上限は2つの合計なので、払うときは相手の記録も読む (65.0〜)
+const STUDY = {
+  english: { collection: ENGLISH_STATE, other: VERBAL_STATE, normalize: normalizeEnglishState, label: '英語の練習' },
+  verbal: { collection: VERBAL_STATE, other: ENGLISH_STATE, normalize: normalizeVerbalState, label: '言語化の練習' }
+};
+
+/** もう片方の練習で今日払ったレート */
+function studyPaidToday(otherDoc, nowMs) {
+  return studyRateToday({ rate: otherDoc.exists ? otherDoc.get('rate') : null }, nowMs).paid;
+}
+
+async function readOtherPaid(kind, uid) {
+  return studyPaidToday(await db.collection(STUDY[kind].other).doc(uid).get(), Date.now());
+}
+
+/** 1回の操作を記録に書く。step(state, nowMs, tx) が返したものを out として返す */
+async function runStudyStep(kind, uid, username, step) {
+  const study = STUDY[kind];
+  const ref = db.collection(study.collection).doc(uid);
   const r = await db.runTransaction(async tx => {
-    const doc = await tx.get(englishStateRef(uid));
+    const doc = await tx.get(ref);
+    const otherDoc = await tx.get(db.collection(study.other).doc(uid));
     const playerSnap = await tx.get(playerQuery(username));
     const nowMs = Date.now();
-    const state = normalizeEnglishState(doc.exists ? doc.data() : null, username, nowMs);
+    const otherPaid = studyPaidToday(otherDoc, nowMs);
+    const state = study.normalize(doc.exists ? doc.data() : null, username, nowMs);
     const xpBefore = state.xp;
     const out = await step(state, nowMs, tx);
-    const paid = payEnglishRate(tx, playerSnap, state, username, state.xp - xpBefore, nowMs);
-    tx.set(englishStateRef(uid), JSON.parse(JSON.stringify({ ...state, updatedAt: new Date(nowMs).toISOString() })));
-    return { state, nowMs, out, paid };
+    const paid = payStudyRate(tx, playerSnap, state, username, state.xp - xpBefore, nowMs, { kind, otherPaid });
+    tx.set(ref, JSON.parse(JSON.stringify({ ...state, updatedAt: new Date(nowMs).toISOString() })));
+    return { state, nowMs, out, paid, otherPaid };
   });
-  if (r.paid > 0) await rebuildRateChartQuietly('english');
+  if (r.paid > 0) await rebuildRateChartQuietly(kind);
   return r;
+}
+
+function runEnglishStep(uid, username, step) {
+  return runStudyStep('english', uid, username, step);
 }
 
 /**
  * 練習で増えた XP をレート (アプリの通貨) にして players へ足し、増減ログを残す (64.2〜)。
  * 量と1日の上限は english.js の englishRateGrant。トランザクションの中で、読み込み (playerSnap) を済ませてから呼ぶ
  */
-function payEnglishRate(tx, playerSnap, state, username, xpDelta, nowMs) {
+function payStudyRate(tx, playerSnap, state, username, xpDelta, nowMs, { kind, otherPaid }) {
   if (!(xpDelta > 0) || !playerSnap || playerSnap.empty) return 0;
-  const amount = englishRateGrant(state, xpDelta, nowMs);
+  const amount = englishRateGrant(state, xpDelta, nowMs, { cap: STUDY_RATE_DAILY_CAP - otherPaid });
   if (!amount) return 0;
   const playerDoc = playerSnap.docs[0];
   const name = playerDoc.get('name') || username;
@@ -4078,16 +4132,21 @@ function payEnglishRate(tx, playerSnap, state, username, xpDelta, nowMs) {
     beforeScore,
     afterScore,
     delta: amount,
-    source: 'english',
-    reason: `英語の練習 ${xpDelta} XP`,
-    actor: 'english',
+    source: kind,
+    reason: `${STUDY[kind].label} ${xpDelta} XP`,
+    actor: kind,
     createdAt: at
   });
   return amount;
 }
 
-function englishView(state, nowMs, username, extra = {}) {
-  return { ...englishStatusView(state, { nowMs, aiEnabled: aiEnabled(), username }), errorTypes: ERROR_TYPES, ...extra };
+/** 画面の「今日のレート」は、上限と比べられるように2つの練習の合計にする */
+function withSharedRate(view, otherPaid) {
+  return { ...view, rate: { ...view.rate, paid: view.rate.paid + otherPaid } };
+}
+
+function englishView(state, nowMs, username, otherPaid) {
+  return withSharedRate({ ...englishStatusView(state, { nowMs, aiEnabled: aiEnabled(), username }), errorTypes: ERROR_TYPES }, otherPaid);
 }
 
 /** 保存期間を過ぎた録音を消す (基準録音は残す)。失敗しても本来の処理は止めない */
@@ -4208,8 +4267,8 @@ export const english = onRequest({ region: 'asia-northeast1', timeoutSeconds: 12
     let write = null;
     switch (action) {
       case 'status': {
-        const state = await readEnglish(uid, username);
-        res.status(200).json({ status: 'success', ...englishView(state, Date.now(), username) });
+        const [state, otherPaid] = await Promise.all([readEnglish(uid, username), readOtherPaid('english', uid)]);
+        res.status(200).json({ status: 'success', ...englishView(state, Date.now(), username, otherPaid) });
         return;
       }
       case 'settings':
@@ -4317,17 +4376,17 @@ export const english = onRequest({ region: 'asia-northeast1', timeoutSeconds: 12
     }
     if (!['feedback', 'roleplay', 'chatTurn'].includes(action)) recordPlayerPlay(username, '英語').catch(() => null);
     let state;
+    let otherPaid;
     let nowMs = Date.now();
     if (write) {
       const r = await runEnglishStep(uid, username, write);
-      state = r.state;
-      nowMs = r.nowMs;
+      ({ state, nowMs, otherPaid } = r);
       if (r.paid) payload.ratePaid = r.paid;
     } else {
-      state = await readEnglish(uid, username);
+      [state, otherPaid] = await Promise.all([readEnglish(uid, username), readOtherPaid('english', uid)]);
     }
     if (action === 'finish') await pruneEnglishRecordings(uid, username);
-    res.status(200).json({ status: 'success', ...englishView(state, nowMs, username), ...payload });
+    res.status(200).json({ status: 'success', ...englishView(state, nowMs, username, otherPaid), ...payload });
   } catch (error) {
     if (error instanceof EnglishError) {
       res.status(error.status).json({ status: 'error', message: error.message });
@@ -4335,5 +4394,194 @@ export const english = onRequest({ region: 'asia-northeast1', timeoutSeconds: 12
     }
     console.error(error);
     res.status(500).json({ status: 'error', message: `英語の処理に失敗しました: ${error.message}` });
+  }
+});
+
+// -----------------------------------------------------------------
+// 言語化 (学習タブ。65.0〜)
+//   ルールと計算は verbal.js、お題は verbal-tasks.js、図形は verbal-figures.js、AI の読み手は verbal-ai.js。設計書は docs/verbal-design.md。
+//   記録は verbal_state/{uid}、ほかの人に読んでもらう文は verbal_posts/{id} (どちらも Cloud Functions だけが読み書き)。
+//   言語化力 (実力の指標) はアプリのレートとは別物。XP の分だけ払うレートは英会話と同じ仕組み (runStudyStep)。
+//   AI の呼び出しは遅いのでトランザクションの外で行い、結果だけをトランザクションで書く。AI が使えなければ、自分で点検する流れになる。
+// -----------------------------------------------------------------
+const VERBAL_POSTS = 'verbal_posts';
+const VERBAL_POSTS_SCAN = 80;
+
+const studyRandom = () => randomInt(1e9) / 1e9;
+
+async function readVerbal(uid, username) {
+  const doc = await db.collection(VERBAL_STATE).doc(uid).get();
+  return normalizeVerbalState(doc.exists ? doc.data() : null, username, Date.now());
+}
+
+const postsOf = snapshot => snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id }));
+
+/** 自分が出した文 (新しい順)。古いもの・多すぎるものは、ここで消す。失敗しても本来の処理は止めない */
+async function ownVerbalPosts(uid) {
+  try {
+    const posts = postsOf(await db.collection(VERBAL_POSTS).where('uid', '==', uid).get()).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+    const keep = posts.filter((p, i) => i < POSTS_KEPT && Date.now() - Date.parse(p.at) < POST_DAYS * 86400000);
+    await Promise.all(posts.filter(p => !keep.includes(p)).map(p => db.collection(VERBAL_POSTS).doc(p.id).delete()));
+    return keep.map(publicPost);
+  } catch (error) {
+    console.warn('言語化の文の一覧を読めませんでした:', error.message);
+    return [];
+  }
+}
+
+/** 文を AI の読み手に渡し、結果を記録する。AI が無い・失敗したときは read が null のまま (1回目は自分で点検する) */
+async function submitVerbal(uid, username, body) {
+  const n = Number(body.n);
+  const now = await readVerbal(uid, username);
+  const input = { sessionId: String(body.sessionId || ''), n, text: body.text };
+  const { session, source, text, ai } = prepareAttempt(now, { ...input, nowMs: Date.now() });
+  let read = null;
+  let coach = null;
+  let aiFailed = false;
+  if (ai && aiEnabled()) {
+    const quietly = (label, promise) => promise.catch(error => { console.warn(`言語化の${label}に失敗しました:`, error.message); return null; });
+    const title = session.ex === 'figure' ? '図形の説明' : session.ex === 'feeling' ? `「${source.word.word}」という気持ち` : source.title;
+    [read, coach] = await Promise.all([
+      quietly('AI の読み取り', readText({ ex: session.ex, source, text, random: studyRandom })),
+      n === 2 ? quietly('ひとこと', coachText({ ex: session.ex, title, first: session.first.text, second: text })) : null
+    ]);
+    aiFailed = !read;
+  }
+  return { aiFailed, write: (st, nowMs) => { recordAttempt(st, { ...input, say: body.say ?? null, read, coach, nowMs }); } };
+}
+
+export const verbal = onRequest({ region: 'asia-northeast1', timeoutSeconds: 120, memory: '512MiB' }, async (req, res) => {
+  setCors(req, res);
+  if (req.method === 'OPTIONS') {
+    res.status(204).send('');
+    return;
+  }
+  if (req.method !== 'POST') {
+    res.status(405).json({ status: 'error', message: 'Method Not Allowed' });
+    return;
+  }
+  try {
+    const decoded = await getVerifiedAuthToken(req);
+    const username = decoded && decoded.username;
+    if (!username) {
+      res.status(401).json({ status: 'error', message: 'ログインが必要です。マイページでログインし直してください。' });
+      return;
+    }
+    const uid = decoded.uid;
+    const body = req.body || {};
+    const action = String(body.action || 'status');
+    const sessionId = String(body.sessionId || '');
+    const payload = {};
+    let write = null;
+    let withPosts = false;
+    switch (action) {
+      case 'status':
+        withPosts = true;
+        break;
+      case 'settings':
+        write = st => { st.settings.weeklyGoal = verbalGoalOf({ settings: { weeklyGoal: body.weeklyGoal } }); };
+        break;
+      case 'start':
+        write = (st, nowMs) => { startVerbalSession(st, { ex: String(body.ex || ''), nowMs, random: studyRandom }); };
+        break;
+      case 'abandon':
+        write = st => { st.current = null; };
+        break;
+      case 'submit': {
+        const job = await submitVerbal(uid, username, body);
+        payload.aiFailed = job.aiFailed;
+        write = job.write;
+        break;
+      }
+      case 'selfcheck':
+        write = (st, nowMs) => { recordSelfCheck(st, { sessionId, checks: Array.isArray(body.checks) ? body.checks : [], nowMs }); };
+        break;
+      case 'skip':
+        write = st => { skipSecond(st, { sessionId }); };
+        break;
+      case 'finish':
+        write = (st, nowMs, tx) => {
+          const post = body.share === true ? postOf(requireVerbalSession(st, sessionId), { uid, nowMs }) : null;
+          payload.result = finishVerbalSession(st, { sessionId, nowMs });
+          if (post) tx.set(db.collection(VERBAL_POSTS).doc(), post);
+        };
+        withPosts = body.share === true;
+        break;
+      case 'wordSave':
+        write = (st, nowMs) => { saveWord(st, { sessionId, index: body.index == null ? null : Number(body.index), word: body.word || {}, nowMs, random: studyRandom }); };
+        break;
+      case 'wordDelete':
+        write = st => { deleteWord(st, String(body.id || '')); };
+        break;
+      case 'quizStart':
+        write = (st, nowMs) => { startVerbalQuiz(st, { nowMs, random: studyRandom }); };
+        break;
+      case 'quizAnswer':
+        write = (st, nowMs) => { payload.answer = answerVerbalQuiz(st, { quizId: String(body.quizId || ''), index: body.index, answer: body.answer, nowMs }); };
+        break;
+      case 'quizOther':
+        write = (st, nowMs) => { payload.answer = claimOther(st, { quizId: String(body.quizId || ''), index: body.index, nowMs }); };
+        break;
+      case 'readStart': {
+        const recent = postsOf(await db.collection(VERBAL_POSTS).orderBy('at', 'desc').limit(VERBAL_POSTS_SCAN).get());
+        const posts = readablePosts(recent, uid, Date.now());
+        write = (st, nowMs) => { startReading(st, { posts, nowMs, random: studyRandom }); };
+        break;
+      }
+      case 'readAnswer':
+        write = async (st, nowMs, tx) => {
+          const answer = answerReading(st, { readingId: String(body.readingId || ''), index: body.index, pick: body.pick, nowMs });
+          payload.answer = answer;
+          if (!answer.postId) return;
+          const ref = db.collection(VERBAL_POSTS).doc(answer.postId);
+          const doc = await tx.get(ref);
+          const next = doc.exists ? readPost(doc.data(), uid, answer.pick) : null;
+          if (next) tx.set(ref, next);
+        };
+        break;
+      case 'readReport': {
+        // 報告された文は、すぐに読み手へ出さなくする。報告できるのは、自分に出された文だけ
+        const postId = String(body.postId || '');
+        const now = await readVerbal(uid, username);
+        const shown = now.reading && now.reading.items.some(it => it.postId === postId);
+        const ref = postId && !postId.includes('/') ? db.collection(VERBAL_POSTS).doc(postId) : null;
+        const doc = ref ? await ref.get() : null;
+        if (!doc || !doc.exists || !(shown || Object.hasOwn(doc.get('readers') || {}, uid))) throw new VerbalError(404, 'その文は見つかりません。');
+        await ref.update({ hidden: true, reportedBy: uid, reportedAt: new Date().toISOString() });
+        break;
+      }
+      case 'postDelete': {
+        const postId = String(body.id || '');
+        const ref = postId && !postId.includes('/') ? db.collection(VERBAL_POSTS).doc(postId) : null;
+        const doc = ref ? await ref.get() : null;
+        if (!doc || !doc.exists || doc.get('uid') !== uid) throw new VerbalError(404, 'その文は見つかりません。');
+        await ref.delete();
+        withPosts = true;
+        break;
+      }
+      default:
+        throw new VerbalError(400, '不明な操作です。');
+    }
+    if (['start', 'finish', 'quizStart', 'readStart'].includes(action)) recordPlayerPlay(username, '言語化').catch(() => null);
+    let state;
+    let otherPaid;
+    let nowMs = Date.now();
+    if (write) {
+      const r = await runStudyStep('verbal', uid, username, write);
+      ({ state, nowMs, otherPaid } = r);
+      if (r.paid) payload.ratePaid = r.paid;
+    } else {
+      [state, otherPaid] = await Promise.all([readVerbal(uid, username), readOtherPaid('verbal', uid)]);
+    }
+    if (withPosts) payload.posts = await ownVerbalPosts(uid);
+    const view = withSharedRate(verbalStatusView(state, { nowMs, aiEnabled: aiEnabled(), username }), otherPaid);
+    res.status(200).json({ status: 'success', ...view, ...payload });
+  } catch (error) {
+    if (error instanceof VerbalError) {
+      res.status(error.status).json({ status: 'error', message: error.message });
+      return;
+    }
+    console.error(error);
+    res.status(500).json({ status: 'error', message: `言語化の処理に失敗しました: ${error.message}` });
   }
 });

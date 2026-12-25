@@ -1,0 +1,203 @@
+/* 学習タブ (65.0〜)。入口 (learn.html) と、英会話・言語化のページで共通に使う部品。土台は style.css */
+
+:root {
+    /* グラフと棒の色。羊皮紙 (--parchment) の上で見分けられることを確かめた海の青 */
+    --chart-ink: #006d94;
+    --chart-track: rgba(0, 109, 148, 0.17);
+    /* 羊皮紙の上の小さな文字に使う濃い緑・赤 (--ok・--ng より濃い) */
+    --ok-text: #256943;
+    --ng-text: #9b2321;
+}
+
+/* ------------------------------------------------------------
+   1. 英会話 ↔ 言語化の切り替え
+   ------------------------------------------------------------ */
+.study-nav {
+    display: flex;
+    justify-content: center;
+    gap: clamp(18px, 8vw, 44px);
+    margin: -8px 0 16px;
+}
+
+.study-nav a {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 6px;
+    font-family: var(--font-title);
+    letter-spacing: 0.16em;
+    color: var(--brass-pale);
+    text-decoration: none;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
+}
+
+.study-nav a::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 6px;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--brass-light), transparent);
+    opacity: 0;
+    transform: scaleX(0.4);
+    transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.study-nav a:hover::after { opacity: 0.6; transform: scaleX(0.8); }
+.study-nav a[aria-current="page"] { color: var(--lantern-soft); }
+.study-nav a[aria-current="page"]::after { opacity: 1; transform: none; }
+
+/* 練習中は切り替えを隠す (押しまちがえて途中の記録を失わないように) */
+main:has(> #en-run:not([hidden])) .study-nav,
+main:has(> #vb-run:not([hidden])) .study-nav { display: none; }
+
+/* ------------------------------------------------------------
+   2. 横棒
+   ------------------------------------------------------------ */
+.vb-meter-row { display: flex; align-items: center; gap: 8px; }
+
+.vb-meter {
+    display: block;
+    flex: 1;
+    min-width: 24px;
+    height: 8px;
+    overflow: hidden;
+    background: var(--chart-track);
+    border-radius: 4px;
+}
+
+.vb-meter i {
+    display: block;
+    height: 100%;
+    background: var(--chart-ink);
+    border-radius: 0 4px 4px 0;
+    transform: scaleX(var(--v, 0));
+    transform-origin: left;
+    transition: transform 0.35s ease-out;
+}
+
+.vb-meter-num { flex: 0 0 auto; font-size: 0.86em; font-variant-numeric: tabular-nums; }
+
+/* ------------------------------------------------------------
+   3. 夜の海と、手紙の入った瓶
+   ------------------------------------------------------------ */
+.vb-sea {
+    position: relative;
+    overflow: hidden;
+    background:
+        radial-gradient(circle at 74% 20%, rgba(255, 236, 190, 0.95) 0 5%, rgba(255, 214, 138, 0.28) 5.5% 14%, transparent 30%),
+        linear-gradient(180deg, #071421 0%, #12384a 52%, #1b5d66 100%);
+}
+
+.vb-wave { position: absolute; left: -10%; width: 120%; height: 34%; }
+.vb-wave.is-back { bottom: 20%; fill: rgba(27, 93, 102, 0.9); animation: vb-swell 7s ease-in-out infinite alternate; }
+.vb-wave.is-front { bottom: 0; height: 40%; fill: #0d3640; animation: vb-swell 5s ease-in-out infinite alternate-reverse; }
+
+.vb-drift {
+    position: absolute;
+    left: 0;
+    bottom: 22%;
+    width: 100%;
+    animation: vb-drift 14s linear -4s infinite;   /* 途中から始めて、すぐ見えるようにする */
+}
+
+.vb-bottle { display: block; width: clamp(84px, 24%, 128px); height: auto; animation: vb-bob 3.4s ease-in-out infinite alternate; }
+
+@keyframes vb-swell { from { transform: translateX(-3%); } to { transform: translateX(3%); } }
+@keyframes vb-drift { from { transform: translateX(-24%); } to { transform: translateX(100%); } }
+@keyframes vb-bob   { from { transform: translateY(5%) rotate(-12deg); } to { transform: translateY(-9%) rotate(-4deg); } }
+
+/* ------------------------------------------------------------
+   4. 入口: 船窓から2つの部屋をのぞく
+   ------------------------------------------------------------ */
+.ln-doors { display: grid; gap: clamp(30px, 6vw, 44px); padding-top: 12px; }
+
+.ln-door {
+    position: relative;
+    display: grid;
+    grid-template-columns: clamp(92px, 27vw, 150px) 1fr;
+    align-items: center;
+    gap: 0 clamp(14px, 3vw, 24px);
+    min-height: clamp(150px, 40vw, 190px);
+    padding: 18px clamp(14px, 3vw, 24px) 18px 0;
+    color: var(--ink);
+    text-decoration: none;
+    background-color: var(--parchment);
+    background-image: radial-gradient(ellipse at 100% 100%, rgba(120, 82, 34, 0.2), transparent 56%), var(--img-parchment);
+    background-blend-mode: normal, multiply;
+    border-top: 2px solid var(--brass);
+    border-radius: var(--radius-sm) var(--radius-sm) 22px var(--radius-sm);
+    box-shadow: var(--shadow-panel), inset 0 0 30px rgba(120, 82, 34, 0.12);
+    transition: transform 0.22s ease, box-shadow 0.22s ease;
+}
+
+/* 真鍮の船窓。板のふちから少しはみ出させて、壁に付いた窓に見せる */
+.ln-port {
+    position: relative;
+    aspect-ratio: 1;
+    margin: -26px 0 -26px -8px;
+    padding: clamp(8px, 2.2vw, 12px);
+    background: conic-gradient(from 210deg, #f3d489, #9a6a1c 22%, #e2b558 44%, #7c5312 66%, #f0cd7c 84%, #f3d489);
+    border-radius: 50%;
+    box-shadow: 0 10px 22px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(60, 38, 8, 0.55);
+    transition: transform 0.3s ease;
+}
+
+.ln-view {
+    position: relative;
+    display: block;
+    height: 100%;
+    overflow: hidden;
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px rgba(60, 38, 8, 0.7);
+}
+
+.ln-view::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: linear-gradient(150deg, rgba(255, 255, 255, 0.32) 0%, transparent 34%);
+    box-shadow: inset 0 6px 16px rgba(0, 0, 0, 0.65);
+}
+
+.ln-view.is-tavern { background: var(--img-tavern) 46% 62% / 260% no-repeat, linear-gradient(135deg, #5a3618, #23120a 70%); }
+.ln-view .vb-sea { position: absolute; inset: 0; }
+.ln-view .vb-drift { left: 18%; animation: none; }
+.ln-view .vb-bottle { width: 66%; }
+
+.ln-rivets { position: absolute; inset: 0; width: 100%; height: 100%; fill: #5e3f0d; }
+
+.ln-body { display: grid; gap: 4px; min-width: 0; }
+.ln-body h2 { margin: 0; font-size: clamp(1.35em, 5.6vw, 1.9em); line-height: 1.3; letter-spacing: 0.12em; color: var(--timber); }
+.ln-body p { margin: 0; line-height: 1.6; }
+
+.ln-tags { display: flex; flex-wrap: wrap; gap: 4px 14px; min-height: 1.7em; margin: 6px 0 0; padding: 0; font-size: 0.86em; color: var(--ink-soft); list-style: none; }
+.ln-tags b { color: var(--ink); }
+
+.ln-door:hover { transform: translateY(-3px); box-shadow: 0 16px 34px rgba(0, 0, 0, 0.55), 0 0 26px var(--lantern-glow); }
+.ln-door:hover .ln-port { transform: rotate(9deg); }
+.ln-door:active { transform: none; }
+.ln-door:focus-visible { outline: 3px solid var(--lantern); outline-offset: 4px; }
+
+.ln-foot { margin: clamp(30px, 6vw, 44px) auto 0; max-width: 560px; color: var(--brass-pale); font-size: 0.9em; }
+.ln-foot a { color: var(--lantern-soft); }
+.ln-foot .vb-meter { background: rgba(246, 227, 178, 0.2); }
+.ln-foot .vb-meter i { background: var(--brass-light); }
+
+@media (min-width: 820px) {
+    .ln-doors { grid-template-columns: 1fr 1fr; gap: 40px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .vb-wave,
+    .vb-drift,
+    .vb-bottle { animation: none; }
+    .vb-drift { left: 38%; }
+    .ln-view .vb-drift { left: 18%; }
+    .vb-meter i,
+    .ln-door,
+    .ln-port,
+    .study-nav a::after { transition: none; }
+    .ln-door:hover .ln-port { transform: none; }
+}
