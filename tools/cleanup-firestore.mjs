@@ -43,7 +43,8 @@ const KEEP_COLLECTIONS = new Set([
   'push_tokens', 'attendance_notices', 'bonus_runs', 'rate_reversion_runs', 'loans', 'underground',
   'casino_accounts', 'casino_notices', 'casino_sessions', 'slot_states', 'hl_games',
   'bj_tables', 'bj_public', 'gappori_tables', 'gappori_public', 'bingo_public', 'bingo_cards',
-  'wanted_boards', 'wanted_bounties'
+  'wanted_boards', 'wanted_bounties',
+  'english_state', 'verbal_state', 'verbal_posts'
 ]);
 
 // 廃止した機能のコレクション (丸ごと消す)。[名前, いつ廃止したか]

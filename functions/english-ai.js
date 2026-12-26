@@ -33,7 +33,8 @@ export const ERROR_TYPES = {
   other: 'その他'
 };
 
-async function callJson({ system, user, schema, effort = 'medium', maxTokens = 4000 }) {
+/** 決まった形の JSON で答えさせる。user は文字列か、画像を含むブロックの配列 (言語化の verbal-ai.js も使う) */
+export async function callJson({ system, user, schema, effort = 'medium', maxTokens = 4000 }) {
   const response = await getClient().beta.messages.create({
     model: AI_MODEL,
     max_tokens: maxTokens,

@@ -1,6 +1,6 @@
 # 英会話練習システム設計書 (第2版)
 
-少人数 (数人) が1年以上かけて話せるようになるための練習システム。練習の中身は研究で効果が示された方法に限り、報酬は「英語力」と「レベル」の2本立てで、練習の XP の分だけアプリのレート (通貨) ももらえる。Q-Jong の「英語」タブとして実装済み (64.0)。
+少人数 (数人) が1年以上かけて話せるようになるための練習システム。練習の中身は研究で効果が示された方法に限り、報酬は「英語力」と「レベル」の2本立てで、練習の XP の分だけアプリのレート (通貨) ももらえる。Q-Jong の「学習」タブの「英会話」として実装済み (64.0。65.0 で「英語」タブから移動)。
 
 - 第1版からの変更点は 0章、実装との対応は 11章。
 - 本書は定期レビューなしで回るように、見直しの判断 (8章) をアプリが自動で行う。人が決めることは 8.4 の3つだけ。
@@ -63,7 +63,7 @@
 | 項目 | 値 |
 |---|---|
 | 量 | XP 1 につきレート 2 (`RATE_PER_XP`) |
-| 上限 | 1日 (JST) 800 まで (`RATE_DAILY_CAP`)。1セッション 約300〜400 なので、1日2回分 |
+| 上限 | 1日 (JST) 800 まで (`RATE_DAILY_CAP`)。65.0 からは言語化 ([verbal-design.md](verbal-design.md)) と合わせて数える。1セッション 約300〜400 なので、1日2回分 |
 | 付与の時点 | XP が増えた操作ごと (セッションの終了・定型句の保存・言い直し・定型句クイズの正解・3分の会話) |
 | 記録 | players の score に足し、増減ログ (point_history) に source `english` で残す。レート推移グラフにも出る |
 | 貸し出しの信用枠 | 変動の大きさからは除く (参加ボーナスと同じ扱い) |
@@ -447,7 +447,7 @@ XP の累計で上がり、下がらない。`レベル n → n+1 に必要な X
 
 | 章 | 実装 |
 |---|---|
-| 2.1 | functions/english.js (`englishRateGrant`・`RATE_PER_XP`・`RATE_DAILY_CAP`)、functions/index.js (`payEnglishRate`) |
+| 2.1 | functions/english.js (`englishRateGrant`・`RATE_PER_XP`・`RATE_DAILY_CAP`)、functions/index.js (`runStudyStep`・`payStudyRate`。65.0 から言語化と共通) |
 | 3 | functions/english.js (`TABLE`・`WEIGHTS`・`measureUtterance`・`replayRatings`・`guardedPerformance`) |
 | 4 | 同 (`XP`・`levelFromXp`・`finishSession`・`sceneLevels`) |
 | 5.3 | 同 (`plan`・`advanceStage`・`dueReviews`) |

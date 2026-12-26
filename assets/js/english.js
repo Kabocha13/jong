@@ -3,7 +3,7 @@
 //   測定 (転移テスト・保持テスト・基準録音) は準備1分 (保持テストは無し) → 2分
 //   ユーザーが入れた文字や文字起こしは textContent でだけ画面に出す (innerHTML は使わない)
 
-import { analyzeFrames, primeSpeech, recordingSupported, speak, speechRecognitionSupported, startRecording } from './english-audio.js?v=64.6';
+import { analyzeFrames, primeSpeech, recordingSupported, speak, speechRecognitionSupported, startRecording } from './english-audio.js?v=65.0';
 
 const $ = id => document.getElementById(id);
 
@@ -177,7 +177,7 @@ function renderLevel() {
     const goals = (data.weeks || []).slice(-8).map(w => h('span', { class: `en-wk ${w.sessions >= w.goal ? 'ok' : ''}`, title: `${w.key}の週 ${w.sessions}/${w.goal}` }, w.sessions));
     clear($('en-level'),
         h('p', { class: 'en-total' }, h('strong', {}, `Lv ${lv.level}`), h('small', {}, ` 次まで ${lv.need - lv.into} XP`)),
-        data.rate ? h('p', { class: 'en-rate-today' }, `練習でもらえるレート: 今日 ${fmt(data.rate.paid)} / ${fmt(data.rate.cap)}`, h('small', {}, ` (XP 1 = レート ${data.rate.perXp}。これまでの合計 ${fmt(data.rate.total)})`)) : null,
+        data.rate ? h('p', { class: 'en-rate-today' }, `練習でもらえるレート: 今日 ${fmt(data.rate.paid)} / ${fmt(data.rate.cap)} (言語化と合わせて)`, h('small', {}, ` XP 1 = レート ${data.rate.perXp}。英会話でもらった合計 ${fmt(data.rate.total)}`)) : null,
         h('span', { class: 'en-bar en-bar-xp' }, h('i', { style: `width:${(100 * lv.into) / lv.need}%` })),
         h('p', { class: 'en-muted' }, 'レベルは下がりません。テストは結果ではなく受けたことに XP が付くので、英語力が下がる回でもレベルは進みます。日単位の連続記録は使わず、週の目標で数えます。2週間空いても罰はありません。'),
         h('ul', { class: 'en-scenes' }, scenes),
